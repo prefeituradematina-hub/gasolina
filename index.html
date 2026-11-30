@@ -14013,7 +14013,9 @@
       
       // Buscar todos os usuários secretários
       const usuariosSnapshot = await secureUsersRef('usuarios').once('value');
-      const updates = {};
+      // CORREÇÃO: era "{}" mas o código usa updates.push(...) e Promise.all(updates) — isso lançava
+      // "updates.push is not a function" no 1º secretário e o reset nunca era gravado. Precisa ser lista.
+      const updates = [];
       let totalSecretarios = 0;
       let totalComAdicionalZerado = 0;
       
