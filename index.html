@@ -13989,26 +13989,26 @@
     
     try {
       const hoje = new Date();
-      // Timestamp do HOJE às 23:59:59 (fim do dia)
-      const fimDeHoje = new Date(
+      // Timestamp do INÍCIO de HOJE (00:00:00). Os abastecimentos de hoje já contam no limite NOVO.
+      // (Antes marcava 23:59:59 e os abastecimentos do próprio dia do reset ficavam no limite antigo.)
+      const inicioDeHoje = new Date(
         hoje.getFullYear(),
         hoje.getMonth(),
         hoje.getDate(),
-        23, 59, 59, 999
+        0, 0, 0, 0
       ).getTime();
       
       console.log('═══════════════════════════════════════════════════════════');
       console.log('📊 RESET MANUAL DE LIMITES');
       console.log('═══════════════════════════════════════════════════════════');
       console.log('Data/hora atual:', hoje.toLocaleString('pt-BR'));
-      console.log('Timestamp do reset:', fimDeHoje);
-      console.log('Data do reset:', new Date(fimDeHoje).toLocaleString('pt-BR'));
+      console.log('Timestamp do reset:', inicioDeHoje);
+      console.log('Data do reset:', new Date(inicioDeHoje).toLocaleString('pt-BR'));
       console.log('');
       console.log('ℹ️ ESTRATÉGIA:');
-      console.log('  • Marca reset no fim de HOJE (23:59:59)');
-      console.log('  • A partir de AMANHÃ, conta no novo limite');
-      console.log('  • Abastecimentos de hoje e antes: limite antigo');
-      console.log('  • Abastecimentos de amanhã em diante: limite novo');
+      console.log('  • Marca reset no INÍCIO de HOJE (00:00:00)');
+      console.log('  • Abastecimentos de ONTEM e antes: limite antigo');
+      console.log('  • Abastecimentos de HOJE em diante: limite novo');
       console.log('');
       
       // Buscar todos os usuários secretários
@@ -14027,7 +14027,7 @@
           
           if (userData.role === 'secretarios') {
             const ultimoReset = userData.ultimoResetLimite || 0;
-            const userUpdates = { ultimoResetLimite: fimDeHoje };
+            const userUpdates = { ultimoResetLimite: inicioDeHoje };
             totalSecretarios++;
             
             // Zerar o adicional temporário — o limite volta a ser o normal (base) configurado
@@ -14043,7 +14043,7 @@
             
             console.log(`✅ ${userId} (${userData.secretariaVinculada})`);
             console.log(`   Último reset: ${ultimoReset > 0 ? new Date(ultimoReset).toLocaleDateString('pt-BR') : 'Nunca'}`);
-            console.log(`   Novo reset: ${new Date(fimDeHoje).toLocaleDateString('pt-BR')}`);
+            console.log(`   Novo reset: ${new Date(inicioDeHoje).toLocaleDateString('pt-BR')}`);
             console.log(`   Limites: Victor R$ ${userData.limiteVictor || 0} + Matina R$ ${userData.limiteMatina || 0}`);
             if (adicionalVictorAtual > 0 || adicionalMatinaAtual > 0) {
               console.log(`   ➕ Adicional zerado: Victor R$ ${adicionalVictorAtual} + Matina R$ ${adicionalMatinaAtual}`);
@@ -14075,7 +14075,7 @@
       const conferirReset = async (lista) => {
         const snapConf = await secureUsersRef('usuarios').once('value');
         const todos = snapConf.val() || {};
-        return lista.filter(a => !todos[a.id] || (todos[a.id].ultimoResetLimite || 0) !== fimDeHoje);
+        return lista.filter(a => !todos[a.id] || (todos[a.id].ultimoResetLimite || 0) !== inicioDeHoje);
       };
       let naoConfirmados = await conferirReset(alvos);
       if (naoConfirmados.length) {
@@ -14086,7 +14086,7 @@
         naoConfirmados = await conferirReset(naoConfirmados);
       }
       if (naoConfirmados.length) {
-        try { await registrarAuditoria('LIMITES_RESET_FALHA_PARCIAL', { realizadoPor: loginUser, timestampReset: fimDeHoje, naoConfirmados: naoConfirmados.map(a => a.id) }); } catch (e) {}
+        try { await registrarAuditoria('LIMITES_RESET_FALHA_PARCIAL', { realizadoPor: loginUser, timestampReset: inicioDeHoje, naoConfirmados: naoConfirmados.map(a => a.id) }); } catch (e) {}
         mostrarNotificacao(
           `❌ RESET NÃO CONFIRMADO PARA ${naoConfirmados.length} DE ${alvos.length} SECRETÁRIO(S)!\n\n` +
           naoConfirmados.map(a => a.id.toUpperCase() + (a.sec ? ' (' + a.sec + ')' : '')).join(', ') +
@@ -14103,8 +14103,8 @@
       // Registrar na auditoria
       await registrarAuditoria('LIMITES_RESETADOS_MANUAL', { 
         realizadoPor: loginUser,
-        timestampReset: fimDeHoje,
-        dataReset: new Date(fimDeHoje).toLocaleDateString('pt-BR'),
+        timestampReset: inicioDeHoje,
+        dataReset: new Date(inicioDeHoje).toLocaleDateString('pt-BR'),
         secretariosAfetados: totalSecretarios,
         secretariosComAdicionalZerado: totalComAdicionalZerado
       });
@@ -14113,10 +14113,10 @@
         `✅ LIMITES RESETADOS COM SUCESSO!\n\n` +
         `${totalSecretarios} secretário(s) tiveram seus limites resetados.\n` +
         (totalComAdicionalZerado > 0 ? `➕ ${totalComAdicionalZerado} secretário(s) tiveram o adicional temporário zerado (limite voltou ao normal).\n` : ``) +
-        `\n📅 Data do reset: ${new Date(fimDeHoje).toLocaleDateString('pt-BR')}\n\n` +
+        `\n📅 Data do reset: ${new Date(inicioDeHoje).toLocaleDateString('pt-BR')}\n\n` +
         `✅ Limites voltaram ao TOTAL estabelecido\n` +
-        `✅ Abastecimentos de HOJE e ANTES: limite antigo\n` +
-        `✅ Abastecimentos de AMANHÃ em diante: limite novo\n\n` +
+        `✅ Abastecimentos de ONTEM e ANTES: limite antigo\n` +
+        `✅ Abastecimentos de HOJE em diante: limite novo (já descontados)\n\n` +
         `A página será recarregada em 3 segundos...`,
         "success"
       );
