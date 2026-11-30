@@ -14111,6 +14111,19 @@
   
   // ==================== GESTÃO DE USUÁRIOS ====================
   
+  // Olho da senha na lista de usuários (volta a funcionar como antes). Só aparece quando a senha está
+  // disponível no cadastro; se o servidor seguro (Auth) não entrega a senha, a coluna continua
+  // mostrando "GERENCIADA PELO AUTH". A senha vai em atributo escapado (nada de código inline com a senha).
+  function alternarSenhaUsuario(btn) {
+    const cel = btn && btn.parentNode;
+    const alvo = cel && cel.querySelector('.senha-valor');
+    if (!alvo) return;
+    const oculto = alvo.textContent === '••••••';
+    alvo.textContent = oculto ? (alvo.getAttribute('data-senha') || '---') : '••••••';
+    btn.textContent = oculto ? '🙈' : '👁️';
+  }
+  window.alternarSenhaUsuario = alternarSenhaUsuario;
+
   function listUsuarios() {
     secureUsersRef('usuarios').once('value', snap => {
       const tbody = document.getElementById('user-body');
@@ -14190,7 +14203,10 @@
               <td>${escapeHtmlForUserList(u.secretariaVinculada || 'TODAS')}</td>
               <td><b>R$ ${(u.limite || 0).toFixed(2)}</b>${((u.adicionalVictor || 0) > 0 || (u.adicionalMatina || 0) > 0) ? `<br><span class="badge badge-warning" style="font-size:9px;" title="Some sozinho no próximo Resetar Limites">➕ Adicional: R$ ${(((u.adicionalVictor || 0) + (u.adicionalMatina || 0))).toFixed(2)}</span>` : ''}</td>
               <td style="font-size:11px;">${escapeHtmlForUserList(postoInfo)}</td>
-              <td>GERENCIADA PELO AUTH</td>
+              <td>${(typeof u.senha === 'string' && u.senha !== '')
+                ? `<span class="senha-valor" data-senha="${escapeHtmlForUserList(u.senha)}" style="font-family:monospace; letter-spacing:2px;">••••••</span>
+                   <button type="button" onclick="alternarSenhaUsuario(this)" title="Mostrar/ocultar senha" style="background:none; border:none; cursor:pointer; font-size:14px; padding:2px 4px;">👁️</button>`
+                : 'GERENCIADA PELO AUTH'}</td>
               <td class="no-print">
                 ${temPermissao('gerenciar_usuarios') || loginUser === 'master' ? `
                   <button class="btn-action" data-id="${escapeHtmlForUserList(c.key)}" style="background:${corBotao};color:white;" onclick="${acaoBotao}">
