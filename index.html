@@ -14016,6 +14016,7 @@
       // CORREÇÃO: era "{}" mas o código usa updates.push(...) e Promise.all(updates) — isso lançava
       // "updates.push is not a function" no 1º secretário e o reset nunca era gravado. Precisa ser lista.
       const updates = [];
+      const alvos = [];   // quem deve ficar com o reset gravado (conferido depois da gravação)
       let totalSecretarios = 0;
       let totalComAdicionalZerado = 0;
       
@@ -14038,6 +14039,7 @@
               totalComAdicionalZerado++;
             }
             updates.push(secureUsersRef('usuarios/' + userId).update(userUpdates));
+            alvos.push({ id: userId, upd: userUpdates, sec: userData.secretariaVinculada });
             
             console.log(`✅ ${userId} (${userData.secretariaVinculada})`);
             console.log(`   Último reset: ${ultimoReset > 0 ? new Date(ultimoReset).toLocaleDateString('pt-BR') : 'Nunca'}`);
@@ -14065,10 +14067,37 @@
       
       console.log('🔄 Aplicando updates no Firebase...');
       
-      // Aplicar atualizações
-      await Promise.all(updates);
+      // Aplicar atualizações (uma falha não interrompe as demais)
+      const resultadosEscrita = await Promise.allSettled(updates);
+      resultadosEscrita.forEach((r, i) => { if (r.status === 'rejected') console.error('❌ Falha ao gravar reset de ' + (alvos[i] && alvos[i].id) + ':', r.reason); });
+
+      // CONFERÊNCIA: lê de volta e confirma que o reset ficou gravado para TODOS (antes só se presumia que sim)
+      const conferirReset = async (lista) => {
+        const snapConf = await secureUsersRef('usuarios').once('value');
+        const todos = snapConf.val() || {};
+        return lista.filter(a => !todos[a.id] || (todos[a.id].ultimoResetLimite || 0) !== fimDeHoje);
+      };
+      let naoConfirmados = await conferirReset(alvos);
+      if (naoConfirmados.length) {
+        console.warn('⚠️ Reset não confirmado para:', naoConfirmados.map(a => a.id).join(', '), '— tentando gravação direta...');
+        for (const a of naoConfirmados) {
+          try { await db.ref('usuarios/' + a.id).update(a.upd); } catch (e) { console.error('❌ Gravação direta falhou para ' + a.id + ':', e); }
+        }
+        naoConfirmados = await conferirReset(naoConfirmados);
+      }
+      if (naoConfirmados.length) {
+        try { await registrarAuditoria('LIMITES_RESET_FALHA_PARCIAL', { realizadoPor: loginUser, timestampReset: fimDeHoje, naoConfirmados: naoConfirmados.map(a => a.id) }); } catch (e) {}
+        mostrarNotificacao(
+          `❌ RESET NÃO CONFIRMADO PARA ${naoConfirmados.length} DE ${alvos.length} SECRETÁRIO(S)!\n\n` +
+          naoConfirmados.map(a => a.id.toUpperCase() + (a.sec ? ' (' + a.sec + ')' : '')).join(', ') +
+          `\n\nOs limites desses usuários NÃO foram zerados. Abra o Console (F12) e envie as mensagens em vermelho ao suporte.`,
+          "error"
+        );
+        console.log('═══════════════════════════════════════════════════════════');
+        return;
+      }
       
-      console.log('✅ Updates aplicados com sucesso!');
+      console.log('✅ Updates aplicados e CONFERIDOS com sucesso!');
       console.log('═══════════════════════════════════════════════════════════');
       
       // Registrar na auditoria
@@ -14111,6 +14140,19 @@
   
   // ==================== GESTÃO DE USUÁRIOS ====================
   
+  // Olho da senha na lista de usuários (volta a funcionar como antes). Só aparece quando a senha está
+  // disponível no cadastro; se o servidor seguro (Auth) não entrega a senha, a coluna continua
+  // mostrando "GERENCIADA PELO AUTH". A senha vai em atributo escapado (nada de código inline com a senha).
+  function alternarSenhaUsuario(btn) {
+    const cel = btn && btn.parentNode;
+    const alvo = cel && cel.querySelector('.senha-valor');
+    if (!alvo) return;
+    const oculto = alvo.textContent === '••••••';
+    alvo.textContent = oculto ? (alvo.getAttribute('data-senha') || '---') : '••••••';
+    btn.textContent = oculto ? '🙈' : '👁️';
+  }
+  window.alternarSenhaUsuario = alternarSenhaUsuario;
+
   function listUsuarios() {
     secureUsersRef('usuarios').once('value', snap => {
       const tbody = document.getElementById('user-body');
@@ -14190,7 +14232,10 @@
               <td>${escapeHtmlForUserList(u.secretariaVinculada || 'TODAS')}</td>
               <td><b>R$ ${(u.limite || 0).toFixed(2)}</b>${((u.adicionalVictor || 0) > 0 || (u.adicionalMatina || 0) > 0) ? `<br><span class="badge badge-warning" style="font-size:9px;" title="Some sozinho no próximo Resetar Limites">➕ Adicional: R$ ${(((u.adicionalVictor || 0) + (u.adicionalMatina || 0))).toFixed(2)}</span>` : ''}</td>
               <td style="font-size:11px;">${escapeHtmlForUserList(postoInfo)}</td>
-              <td>GERENCIADA PELO AUTH</td>
+              <td>${(typeof u.senha === 'string' && u.senha !== '')
+                ? `<span class="senha-valor" data-senha="${escapeHtmlForUserList(u.senha)}" style="font-family:monospace; letter-spacing:2px;">••••••</span>
+                   <button type="button" onclick="alternarSenhaUsuario(this)" title="Mostrar/ocultar senha" style="background:none; border:none; cursor:pointer; font-size:14px; padding:2px 4px;">👁️</button>`
+                : 'GERENCIADA PELO AUTH'}</td>
               <td class="no-print">
                 ${temPermissao('gerenciar_usuarios') || loginUser === 'master' ? `
                   <button class="btn-action" data-id="${escapeHtmlForUserList(c.key)}" style="background:${corBotao};color:white;" onclick="${acaoBotao}">
