@@ -1992,6 +1992,13 @@ function veiculoDisponivel(vid, opts) {
   if(!opts.ignorarEmViagem){
     var mov = getMovAtiva(vid);
     if(mov && mov.id !== opts.ignorarMovId){
+      // VERMELHO (irregular): retorno previsto já passou e a entrada não foi registrada
+      if(_movIrregular(mov)){
+        return { disponivel:false, motivo:'irregular',
+          detalhe:'🔴 Este veículo está IRREGULAR (status vermelho) e não pode ser utilizado.\n' +
+                  'Saiu em ' + fmtDT(mov.saida) + ' e o retorno previsto (' + fmtDT(mov.retorno) + ') já passou sem registro de entrada.\n' +
+                  'Procure a Garagem Central / administração para regularizar.' };
+      }
       return { disponivel:false, motivo:'em_viagem',
         detalhe:'Veículo em viagem desde ' + fmtDT(mov.saida) + ', com retorno previsto para ' + fmtDT(mov.retorno) + '.' };
     }
@@ -2044,12 +2051,24 @@ function bloquearSeIndisponivel(vid, opts, contexto) {
 // com viagens anteriores já finalizadas continua liberado normalmente.
 var MSG_VEICULO_EM_VIAGEM = 'Este veículo já está em viagem e não pode ser utilizado em um novo lançamento.';
 var _gravandoTrava = false;
+var MSG_VEICULO_IRREGULAR = 'Este veículo está IRREGULAR (status vermelho) e não pode ser utilizado. Procure a Garagem Central / administração.';
+var _irregularesTrava = {};   // vids que a transação encontrou irregulares no banco (estado real)
+// Movimentação em aberto com o retorno previsto já vencido = veículo VERMELHO (irregular)
+function _movIrregular(m){
+  if(!m || m.entrada_real || !m.retorno) return false;
+  var t = new Date(m.retorno).getTime();
+  return !isNaN(t) && Date.now() > t;
+}
+function _vidIrregular(vid){
+  return !!_irregularesTrava[vid] || _movIrregular(getMovAtiva(vid));
+}
 function _avisoVeiculoEmViagem(vids){
-  var linhas = (vids||[]).map(function(vid){
-    var v = getV(vid);
-    return v ? (fmtPlaca(v.placa) + ' — ' + (v.descricao||'')) : String(vid);
-  }).join('\n');
-  alert('🚫 Veículo em viagem\n\n' + (linhas ? linhas + '\n\n' : '') + MSG_VEICULO_EM_VIAGEM);
+  function rotulo(vid){ var v = getV(vid); return v ? (fmtPlaca(v.placa) + ' — ' + (v.descricao||'')) : String(vid); }
+  var irreg = (vids||[]).filter(_vidIrregular), viag = (vids||[]).filter(function(x){ return !_vidIrregular(x); });
+  var partes = [];
+  if(irreg.length) partes.push('🚫 Veículo irregular\n\n' + irreg.map(rotulo).join('\n') + '\n\n' + MSG_VEICULO_IRREGULAR);
+  if(viag.length)  partes.push('🚫 Veículo em viagem\n\n' + viag.map(rotulo).join('\n') + '\n\n' + MSG_VEICULO_EM_VIAGEM);
+  alert(partes.join('\n\n──────────\n\n'));
 }
 // cfg: { novas:[solicitações], editar:{id, campos}|null, aoConcluir(res) }
 //      res = { gravadas:[ids], ocupados:[vids que ficaram de fora] }
@@ -2073,17 +2092,18 @@ function gravarSolicitacoesComTrava(cfg){
     var movs = _arrFB(atual.movimentacoes);
     var sols = _arrFB(atual.solicitacoes);
     function emViagem(vid){ return movs.some(function(m){ return m && m.vid === vid && !m.entrada_real; }); }
+    function irregularNoBanco(vid){ return movs.some(function(m){ return m && m.vid === vid && _movIrregular(m); }); }
     if(cfg.editar){
       var alvo = sols.find(function(x){ return x && x.id === cfg.editar.id; });
       if(!alvo){ motivo = 'nao_encontrada'; return; }
       if(alvo.status !== 'pendente'){ motivo = 'nao_pendente'; return; }
-      if(cfg.editar.campos.vid !== alvo.vid && emViagem(cfg.editar.campos.vid)){ ocupados.push(cfg.editar.campos.vid); return; }
+      if(cfg.editar.campos.vid !== alvo.vid && emViagem(cfg.editar.campos.vid)){ ocupados.push(cfg.editar.campos.vid); if(irregularNoBanco(cfg.editar.campos.vid)) _irregularesTrava[cfg.editar.campos.vid] = true; return; }
       Object.assign(alvo, cfg.editar.campos);
       livres.push(alvo.id);
     } else {
       (cfg.novas || []).forEach(function(n){
         if(sols.some(function(x){ return x && x.id === n.id; })){ livres.push(n.id); return; }  // já gravada (repetição da transação)
-        if(emViagem(n.vid)) ocupados.push(n.vid);
+        if(emViagem(n.vid)){ ocupados.push(n.vid); if(irregularNoBanco(n.vid)) _irregularesTrava[n.vid] = true; }
         else { sols.push(n); livres.push(n.id); }
       });
       if(!livres.length) return;                // todos ocupados: aborta sem gravar
