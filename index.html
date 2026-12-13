@@ -3153,8 +3153,6 @@
     <!-- ATENDENDO SOLICITAÇÃO: abastecimento é a função mais usada pelo secretário,
          então fica em evidência logo no topo da tela (antes até da busca geral). -->
     <!-- ========== SEÇÃO 2: NOVO ABASTECIMENTO (LOGO ABAIXO) ========== -->
-    
-    <!-- ========== SEÇÃO 2: NOVO ABASTECIMENTO (LOGO ABAIXO) ========== -->
     <div class="card no-print" id="card-novo-abastecimento">
       <h3>⛽ NOVO ABASTECIMENTO</h3>
       
@@ -4934,7 +4932,10 @@
   console.log("=== INICIANDO SISTEMA ===");
   console.log("Firebase disponível?", typeof firebase !== 'undefined');
   
-  firebase.initializeApp(firebaseConfig);
+  // Evita inicializar o Firebase duas vezes (erro "Firebase App named '[DEFAULT]' already exists")
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
 
   const db = firebase.database();
 
@@ -8337,17 +8338,8 @@
     // Normaliza placa (remove hífen/espaço) — frota e combustível gravam diferente
     const placaN = normPlaca(placa);
 
-    // Só para SECRETÁRIOS: se a consulta à frota falhar (rede/permissão), não libera às cegas — tenta de novo
-    // e, persistindo a falha, bloqueia com aviso próprio ("indeterminado"). Demais perfis seguem como antes.
-    const _ehSecretario = /^secretari/.test((userRole || '').toLowerCase());
     try {
-      let snap;
-      try { snap = await db.ref('frota/dados').once('value'); }
-      catch (e1) {
-        if (!_ehSecretario) throw e1;
-        console.warn('[Garagem] 1ª leitura falhou, tentando de novo:', e1);
-        snap = await db.ref('frota/dados').once('value');
-      }
+      const snap  = await db.ref('frota/dados').once('value');
       const frota = snap.val();
       if (!frota || !frota.veiculos) { _selo('Garagem: frota/dados SEM veiculos'); return { bloqueado: false }; }
 
@@ -8356,16 +8348,17 @@
         ? frota.veiculos.map((v, idx) => [String(idx), v])
         : Object.entries(frota.veiculos);
 
-      // TODOS os cadastros com essa placa (se a placa estiver duplicada na frota, nenhum escapa da checagem)
-      const achados = entradas.filter(([k, v]) => v && normPlaca(v.placa) === placaN);
-      if (!achados.length) { _selo('Garagem: placa ' + placaN + ' NAO existe na frota'); return { bloqueado: false }; }
+      let veiculo = null, chaveFB = null;
+      for (const [k, v] of entradas) {
+        if (v && normPlaca(v.placa) === placaN) { veiculo = v; chaveFB = k; break; }
+      }
+      if (!veiculo) { _selo('Garagem: placa ' + placaN + ' NAO existe na frota'); return { bloqueado: false }; }
 
-      // Em manutenção ou guardado fora da garagem → não bloqueia (só se TODOS os cadastros da placa estiverem assim)
-      if (achados.every(([k, v]) => v.manutencao || v.foraGaragem)) { _selo('Garagem: ' + placaN + ' ISENTO (manutencao/fora)'); return { bloqueado: false }; }
+      // Em manutenção ou guardado fora da garagem → não bloqueia
+      if (veiculo.manutencao || veiculo.foraGaragem) { _selo('Garagem: ' + placaN + ' ISENTO (manutencao/fora)'); return { bloqueado: false }; }
 
-      // Aceita tanto o id interno quanto a chave do Firebase (dos cadastros que não estão isentos)
-      const ids = [];
-      achados.forEach(([k, v]) => { if (v.manutencao || v.foraGaragem) return; [v.id, k].forEach(x => { if (x && ids.indexOf(x) < 0) ids.push(x); }); });
+      // Aceita tanto o id interno quanto a chave do Firebase
+      const ids = [veiculo.id, chaveFB].filter(Boolean);
 
       const movimentacoes = Array.isArray(frota.movimentacoes)
         ? frota.movimentacoes
@@ -8392,10 +8385,6 @@
     } catch (e) {
       console.warn('⚠️ Erro ao verificar garagem:', e);
       _selo('Garagem: ERRO ao ler Firebase — ' + (e && e.message ? e.message : e));
-      if (_ehSecretario) {
-        return { bloqueado: true, indeterminado: true,
-          motivo: 'Não foi possível verificar a situação do veículo agora. Tente novamente em instantes.' };
-      }
       return { bloqueado: false };
     }
   }
@@ -8467,8 +8456,7 @@
       // 🔒 BLOQUEIO GARAGEM CENTRAL
       const pendenciaGaragem = await verificarPendenciaGaragem(dados.placa);
       if (pendenciaGaragem.bloqueado) {
-        if (pendenciaGaragem.indeterminado) mostrarNotificacao('❌ NÃO FOI POSSÍVEL VERIFICAR A SITUAÇÃO DO VEÍCULO AGORA. TENTE NOVAMENTE EM INSTANTES.', 'error');
-        else abrirModalBloqueioGaragem(dados.placa);
+        abrirModalBloqueioGaragem(dados.placa);
         btnRegistrar.disabled = false;
         btnRegistrar.innerHTML = textoOriginal;
         return;
@@ -18841,7 +18829,6 @@
     // 🔒 BLOQUEIO GARAGEM CENTRAL
     const pendenciaDiversas = await verificarPendenciaGaragem(placa);
     if (pendenciaDiversas.bloqueado) {
-      if (pendenciaDiversas.indeterminado) { mostrarNotificacao('❌ NÃO FOI POSSÍVEL VERIFICAR A SITUAÇÃO DO VEÍCULO AGORA. TENTE NOVAMENTE EM INSTANTES.', 'error'); return; }
       abrirModalBloqueioGaragem(placa);
       return;
     }
