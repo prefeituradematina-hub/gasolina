@@ -3714,6 +3714,12 @@ function abrirVeiculo(id) {
   var v = id ? getV(id) : null;
   document.getElementById('vei-titulo').textContent = id ? 'Editar veículo' : 'Cadastrar veículo';
   document.getElementById('v-placa').value  = v?normPlaca(v.placa):'';
+  // Só o master pode alterar a placa de um veículo EXISTENTE.
+  // No cadastro de novo veículo, qualquer admin pode digitar a placa.
+  var placaInput = document.getElementById('v-placa');
+  placaInput.disabled = !!(id && !isMasterFrota());
+  placaInput.style.background = (id && !isMasterFrota()) ? '#f1f5f9' : '';
+  placaInput.style.cursor = (id && !isMasterFrota()) ? 'not-allowed' : '';
   setVeiPicker(v?v.tipo||'🚗':'🚗', v?v.cor||'branco':'branco');
   document.getElementById('v-ano').value    = v?v.ano:'';
   document.getElementById('v-desc').value   = v?v.descricao:'';

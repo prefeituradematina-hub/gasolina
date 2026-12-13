@@ -2654,11 +2654,12 @@
     <span class="modal-close" onclick="fecharModalEditVeiculo()">&times;</span>
     <h3>✏️ EDITAR VEÍCULO</h3>
     <input type="hidden" id="edit-vei-id">
+    <input type="hidden" id="edit-vei-placa-antiga">
     <div class="grid-form">
       <div>
         <label>PLACA</label>
-        <input type="text" id="edit-vei-placa" disabled style="background:#f1f5f9; cursor:not-allowed;">
-        <div style="font-size:10px; color:#64748b; margin-top:3px;">A placa não pode ser alterada (usada no histórico de abastecimentos).</div>
+        <input type="text" id="edit-vei-placa" placeholder="ABC1234" maxlength="8" style="text-transform:uppercase;">
+        <div id="edit-vei-placa-aviso" style="font-size:10px; color:#64748b; margin-top:3px; display:none;">⚠️ Somente o MASTER pode alterar a placa.</div>
       </div>
       <div>
         <label>MODELO</label>
@@ -17104,6 +17105,16 @@
       document.getElementById('edit-vei-ano').value = v.ano || '';
       document.getElementById('edit-vei-terceiros').checked = !!v.terceiros;
       document.getElementById('edit-vei-ativo').checked = v.ativo !== false;
+      document.getElementById('edit-vei-placa-antiga').value = v.placa || '';
+
+      const isMaster = loginUser === 'master';
+      const placaInput = document.getElementById('edit-vei-placa');
+      const placaAviso = document.getElementById('edit-vei-placa-aviso');
+      placaInput.disabled = !isMaster;
+      placaInput.style.background = isMaster ? '' : '#f1f5f9';
+      placaInput.style.cursor = isMaster ? '' : 'not-allowed';
+      if (placaAviso) placaAviso.style.display = isMaster ? 'block' : 'none';
+
       document.getElementById('modal-edit-veiculo').style.display = 'flex';
     });
   }
@@ -17137,6 +17148,8 @@
     }
     
     const id = document.getElementById('edit-vei-id').value;
+    const placaAntiga = (document.getElementById('edit-vei-placa-antiga').value || '').trim();
+    const placaNova = normPlaca(document.getElementById('edit-vei-placa').value || '');
     const modelo = document.getElementById('edit-vei-modelo').value.toUpperCase().trim();
     const secretaria = document.getElementById('edit-vei-sec').value;
     const motorista = document.getElementById('edit-vei-motorista').value.toUpperCase().trim();
@@ -17151,6 +17164,17 @@
       return;
     }
     
+    if (!placaNova) {
+      mostrarNotificacao("❌ PLACA OBRIGATÓRIA!", "error");
+      return;
+    }
+    
+    // Só master pode alterar placa
+    if (placaNova !== normPlaca(placaAntiga) && loginUser !== 'master') {
+      mostrarNotificacao("❌ SOMENTE O MASTER PODE ALTERAR A PLACA!", "error");
+      return;
+    }
+    
     // Validar CPF se foi preenchido
     if (cpfMotorista && cpfMotorista !== "") {
       if (!validarCPF(cpfMotorista)) {
@@ -17159,7 +17183,10 @@
       }
     }
     
-    db.ref('veiculos/' + id).update({
+    const placaMudou = placaNova !== normPlaca(placaAntiga);
+    
+    const atualizacao = {
+      placa: placaNova,
       modelo: modelo,
       descricao: modelo,             // compatibilidade: a frota usa "descricao"
       secretaria: secretaria,
@@ -17169,11 +17196,35 @@
       ano: ano,
       terceiros: terceiros,
       ativo: ativo
-    }).then(() => {
-      registrarAuditoria('VEICULO_EDITADO', { id: id, secretaria: secretaria, terceiros: terceiros, ativo: ativo });
+    };
+    
+    db.ref('veiculos/' + id).update(atualizacao).then(() => {
+      registrarAuditoria('VEICULO_EDITADO', { id: id, placa: placaNova, secretaria: secretaria, terceiros: terceiros, ativo: ativo, placaMudou: placaMudou });
       mostrarNotificacao("✅ VEÍCULO ATUALIZADO COM SUCESSO!", "success");
-      const placaEditada = (document.getElementById('edit-vei-placa').value || '').trim();
-      if (placaEditada) sincronizarTerceirosComFrota(placaEditada, terceiros);
+      
+      // Se a placa mudou, atualizar abastecimentos antigos para manter consistência do histórico
+      if (placaMudou && placaAntiga) {
+        db.ref('abastecimentos').once('value').then(snap => {
+          const updates = {};
+          snap.forEach(ch => {
+            const v = ch.val();
+            if (v && normPlaca(v.placa) === normPlaca(placaAntiga)) {
+              updates[ch.key + '/placa'] = placaNova;
+            }
+          });
+          if (Object.keys(updates).length > 0) {
+            db.ref('abastecimentos').update(updates);
+            registrarAuditoria('VEICULO_PLACA_MUDOU_ABASTECIMENTOS_ATUALIZADOS', {
+              id: id,
+              placaAntiga: placaAntiga,
+              placaNova: placaNova,
+              registrosAtualizados: Object.keys(updates).length
+            });
+          }
+        });
+      }
+      
+      if (placaNova) sincronizarTerceirosComFrota(placaNova, terceiros);
       fecharModalEditVeiculo();
       listVeiculos();
     }).catch(error => {
