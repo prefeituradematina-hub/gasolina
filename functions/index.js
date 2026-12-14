@@ -29,6 +29,37 @@ function withoutPassword(profile) {
   delete clean.senha;
   return clean;
 }
+
+// ── Cópia da senha para o "olhinho" do master ────────────────────────────────
+// O Firebase Authentication guarda a senha apenas em hash (não dá para ler de volta).
+// Para o master continuar vendo as senhas na tela de usuários, o servidor mantém uma
+// cópia em _security/passwords/<login>. Esse nó não é liberado nas regras do banco,
+// então só o Admin SDK (estas funções) consegue ler e gravar. A cópia só é devolvida
+// ao cliente quando quem chama é administrador.
+const PASSWORDS_PATH = '_security/passwords';
+function rememberPassword(login, password) {
+  if (!login || typeof password !== 'string' || !password) return Promise.resolve();
+  return db.ref(PASSWORDS_PATH + '/' + login).set(password);
+}
+function forgetPassword(login) {
+  if (!login) return Promise.resolve();
+  return db.ref(PASSWORDS_PATH + '/' + login).remove().catch(() => {});
+}
+// Copia senhas antigas que ainda estão em usuarios/<login>/senha para _security/passwords
+// e devolve a senha em cada perfil (somente para administradores).
+async function attachPasswords(users, legacyPasswords) {
+  const updates = {};
+  Object.keys(legacyPasswords || {}).forEach(login => {
+    if (legacyPasswords[login]) updates[login] = legacyPasswords[login];
+  });
+  if (Object.keys(updates).length) await db.ref(PASSWORDS_PATH).update(updates).catch(() => {});
+  const snap = await db.ref(PASSWORDS_PATH).once('value');
+  const passwords = snap.val() || {};
+  Object.keys(users).forEach(login => {
+    if (users[login] && typeof passwords[login] === 'string' && passwords[login]) users[login].senha = passwords[login];
+  });
+  return users;
+}
 function claimsFor(login, profile) {
   const role = login === 'master' ? 'admin' : String(profile.role || '').trim().toLowerCase();
   const permissions = Array.isArray(profile.permissoes) ? profile.permissoes : [];
@@ -139,6 +170,8 @@ exports.migrateLegacyAccount = onCall({ timeoutSeconds: 30, memory: '256MiB' }, 
     throw new HttpsError('internal', 'Não foi possível migrar esta conta. Nenhuma senha foi removida.');
   }
   try {
+    // Guarda a cópia da senha para o "olhinho" do master antes de apagar a senha antiga.
+    await rememberPassword(login, password).catch(error => console.error('Falha ao guardar cópia da senha:', error && error.code));
     if (login === 'master') await db.ref('config/masterPassword').remove();
     else await db.ref('usuarios/' + login + '/senha').remove();
   } catch (error) {
@@ -172,11 +205,27 @@ exports.getUserProfiles = onCall({ timeoutSeconds: 20, memory: '256MiB' }, async
   }
   if (wanted) {
     const snapshot = await db.ref('usuarios/' + wanted).once('value');
-    return { users: snapshot.exists() ? { [wanted]: withoutPassword(snapshot.val()) } : {} };
+    if (!snapshot.exists()) return { users: {} };
+    const raw = snapshot.val() || {};
+    const users = { [wanted]: withoutPassword(raw) };
+    if (request.auth.token.admin) {
+      const legacy = {};
+      if (typeof raw.senha === 'string' && raw.senha) legacy[wanted] = raw.senha;
+      await attachPasswords(users, legacy);
+    }
+    return { users };
   }
   const snapshot = await db.ref('usuarios').once('value');
   const users = {};
-  snapshot.forEach(child => { users[child.key] = withoutPassword(child.val()); return false; });
+  const legacyPasswords = {};
+  snapshot.forEach(child => {
+    const raw = child.val() || {};
+    users[child.key] = withoutPassword(raw);
+    if (typeof raw.senha === 'string' && raw.senha) legacyPasswords[child.key] = raw.senha;
+    return false;
+  });
+  // Somente administradores (master) recebem as senhas de volta para a tela de usuários.
+  if (request.auth.token.admin) await attachPasswords(users, legacyPasswords);
   return { users };
 });
 
@@ -216,6 +265,7 @@ exports.saveUserProfile = onCall({ timeoutSeconds: 30, memory: '256MiB' }, async
     if (authUser) authUser = await auth.updateUser(uid, { password, displayName: String(clean.nome || login).slice(0, 100), disabled: clean.ativo === false });
     else authUser = await auth.createUser({ uid, email: emailForLogin(login), password, displayName: String(clean.nome || login).slice(0, 100), disabled: clean.ativo === false });
     await auth.setCustomUserClaims(uid, claimsFor(login, clean));
+    await rememberPassword(login, password);
   } else if (authUser) {
     await auth.updateUser(uid, { displayName: String(clean.nome || login).slice(0, 100), disabled: clean.ativo === false });
     await auth.setCustomUserClaims(uid, claimsFor(login, clean));
@@ -235,6 +285,7 @@ exports.deleteUserProfile = onCall({ timeoutSeconds: 20, memory: '256MiB' }, asy
   await auth.deleteUser(uid).catch(error => { if (error.code !== 'auth/user-not-found') throw error; });
   await db.ref('_access/' + uid).remove();
   await db.ref('usuarios/' + login).remove();
+  await forgetPassword(login);
   return { deleted: true };
 });
 
@@ -247,6 +298,7 @@ exports.changeOwnPassword = onCall({ timeoutSeconds: 20, memory: '256MiB' }, asy
   if (!authTime || Date.now() - authTime > 5 * 60 * 1000) throw new HttpsError('failed-precondition', 'Entre novamente antes de alterar a senha.');
   await auth.updateUser(request.auth.uid, { password });
   await auth.revokeRefreshTokens(request.auth.uid);
+  await rememberPassword(login, password).catch(error => console.error('Falha ao guardar cópia da senha:', error && error.code));
   if (login === 'master') await db.ref('config/masterPassword').remove();
   else await db.ref('usuarios/' + login + '/senha').remove();
   return { changed: true };
