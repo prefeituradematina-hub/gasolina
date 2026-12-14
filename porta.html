@@ -572,6 +572,29 @@ function salvarSessao(u, role, limite, sec, dados){
   localStorage.setItem(SESSAO_KEY, JSON.stringify(s));
   return s;
 }
+// Registro de auditoria do portal. Antes esta função não existia neste arquivo e o login
+// terminava com "Usuário ou senha incorretos" mesmo tendo autenticado (a sessão ficava salva,
+// por isso ao atualizar a página aparecia logado). Nunca lança erro: falha só no console.
+function registrarAuditoria(acao, dados) {
+  try {
+    var s = getSessao();
+    var atual = firebase.auth().currentUser;
+    var login = (s && s.u) || (atual && atual.email ? String(atual.email).split('@')[0] : 'sistema');
+    var agora = new Date();
+    db.ref('auditoria').push({
+      acao: acao,
+      usuario: login,
+      userRole: (s && s.role) || '',
+      timestamp: Date.now(),
+      data: agora.toISOString(),
+      dataFormatada: agora.toLocaleString('pt-BR'),
+      dispositivo: navigator.userAgent,
+      dados: dados || {}
+    }).catch(function(err) { console.error('Erro ao registrar auditoria:', err); });
+  } catch (e) {
+    console.error('Erro ao registrar auditoria:', e);
+  }
+}
 function sair(){
   localStorage.removeItem(SESSAO_KEY);
   // C2: encerra também a sessão do Firebase, para não deixar a identidade ativa
@@ -626,7 +649,10 @@ async function logar(){
   try {
     await autenticarNoFirebase(u, s);
     await firebase.functions().httpsCallable('syncMyClaims')();
-    await firebase.auth().currentUser.getIdToken(true);
+
+    // getIdToken(true) só renova o token do cliente; as Cloud Functions recebem o token
+    // automaticamente via Firebase SDK, portanto não é crítico para o login.
+    try { await firebase.auth().currentUser.getIdToken(true); } catch (e) { console.warn('getIdToken falhou (não crítico):', e && e.code); }
 
     if (u.toLowerCase() === 'master') {
       var masterSess = salvarSessao('master', 'admin', 0, '', {
@@ -640,7 +666,7 @@ async function logar(){
     }
 
     var perfilResult = await firebase.functions().httpsCallable('getMyProfile')();
-    var user = perfilResult.data.profile;
+    var user = perfilResult && perfilResult.data ? perfilResult.data.profile : null;
     if (!user || user.ativo === false) {
       await firebase.auth().signOut();
       erroLogin('Usuário ou senha incorretos.');
@@ -669,8 +695,18 @@ async function logar(){
     mostrarHub(sess);
     travar(false);
   } catch (err) {
-    console.error('Falha no login/migração:', err && err.code);
-    var msg = err && err.code === 'functions/failed-precondition' ? err.message : 'Usuário ou senha incorretos.';
+    console.error('Falha no login/migração:', err && err.code, err && err.message);
+    var msg = 'Falha ao entrar.';
+    if (err && typeof err.code === 'string') {
+      var c = err.code;
+      if (c.indexOf('functions/') === 0 && err.message) msg = err.message;
+      else if (c === 'auth/user-not-found' || c === 'auth/invalid-credential' || c === 'auth/wrong-password') msg = 'Usuário ou senha incorretos.';
+      else if (c === 'auth/too-many-requests') msg = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+      else if (c === 'auth/network-request-failed') msg = 'Falha de conexão. Verifique sua internet e tente novamente.';
+      else msg = (err.message || c) + ' (' + c + ')';
+    } else if (err && err.message) {
+      msg = err.message;
+    }
     erroLogin(msg);
   }
 }
