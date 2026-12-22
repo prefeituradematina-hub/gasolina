@@ -586,6 +586,15 @@
       body.imprimindo-veiculos > *:not(#app) { display: none !important; }
       body.imprimindo-veiculos #app > *:not(#tab-users) { display: none !important; }
       body.imprimindo-veiculos #tab-users > *:not(#card-veiculos-cadastrados) { display: none !important; }
+      /* Cards de veículos na impressão: sem animações, cores sólidas, quebra de página evitada */
+      body.imprimindo-veiculos .vbtn { animation: none !important; box-shadow: none !important; border: 1px solid #ccc !important; page-break-inside: avoid; }
+      body.imprimindo-veiculos .vbtn-inner { background: #fff !important; color: #111 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body.imprimindo-veiculos .vbtn .vdesc { color: #111 !important; }
+      body.imprimindo-veiculos .vbtn .vsec { color: #333 !important; }
+      body.imprimindo-veiculos .vbtn .vstatus { color: #111 !important; background: #eee !important; }
+      body.imprimindo-veiculos .vbtn .vvagas { color: #333 !important; }
+      body.imprimindo-veiculos .vplaca-wrap { background: #fff !important; box-shadow: none !important; border: 1px solid #ccc !important; }
+      body.imprimindo-veiculos .frota-grid { gap: 10px !important; }
   }
   
   @media (max-width: 768px) {
@@ -2442,6 +2451,293 @@
           gap: 16px;
       }
   }
+
+  /* ══════════════════════════════════════════════════════════════════════════════
+     CARDS DE VEÍCULOS — padrão visual igual ao Controle de Frota
+     ═════════════════════════════════════════════════════════════════════════════ */
+  .frota-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 14px;
+      margin-bottom: 1.5rem;
+  }
+  .vbtn {
+      border: none;
+      border-radius: 18px;
+      padding: 0;
+      cursor: pointer;
+      display: block;
+      width: 100%;
+      transition: transform .18s, box-shadow .18s;
+      position: relative;
+  }
+  .vbtn:hover {
+      transform: translateY(-4px);
+  }
+  .vbtn:active {
+      transform: scale(.97);
+  }
+  .vbtn-cor {
+      position: absolute;
+      bottom: 7px;
+      right: 7px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255,255,255,.95);
+      box-shadow: 0 1px 5px rgba(0,0,0,.4), inset 0 0 0 1px rgba(0,0,0,.08);
+      z-index: 2;
+  }
+  .vbtn-inner {
+      padding: 20px 13px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      border-radius: 18px;
+      position: relative;
+      overflow: hidden;
+  }
+  .vbtn-inner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(160deg, rgba(255,255,255,.15), transparent 60%);
+      pointer-events: none;
+      border-radius: inherit;
+  }
+  .vbtn .vplaca {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      color: #111;
+      font-family: 'Arial Black', Arial, sans-serif;
+      line-height: 1.1;
+  }
+  .vbtn .vdesc {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,.97);
+      text-align: center;
+      line-height: 1.3;
+  }
+  .vbtn .vsec {
+      font-size: 9px;
+      color: rgba(255,255,255,.55);
+      text-align: center;
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+  }
+  .vbtn .vstatus {
+      font-size: 9px;
+      font-weight: 700;
+      color: rgba(255,255,255,.92);
+      background: rgba(0,0,0,.2);
+      padding: 2px 9px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+  }
+  .vbtn .vvagas {
+      font-size: 9px;
+      font-weight: 600;
+      color: rgba(255,255,255,.88);
+      margin-top: 1px;
+  }
+  /* Cores de status dos cards (mesma paleta do Controle de Frota) */
+  .vbtn.guardado .vbtn-inner { background: linear-gradient(145deg, #22C55E, #16A34A); box-shadow: 0 4px 18px rgba(22,163,74,.3); }
+  .vbtn.trabalhando .vbtn-inner { background: linear-gradient(145deg, #3B82F6, #2563EB); box-shadow: 0 4px 18px rgba(37,99,235,.35); }
+  .vbtn.irregular .vbtn-inner { background: linear-gradient(145deg, #EF4444, #DC2626); box-shadow: 0 4px 18px rgba(220,38,38,.35); }
+  .vbtn.ausente .vbtn-inner { background: linear-gradient(145deg, #8B5CF6, #7C3AED); box-shadow: 0 4px 18px rgba(124,58,237,.3); }
+  .vbtn.fora_garagem .vbtn-inner { background: linear-gradient(145deg, #3a3a3a, #111); box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+  .vbtn.fora_horario .vbtn-inner { background: linear-gradient(145deg, #22C55E, #16A34A); box-shadow: 0 4px 18px rgba(22,163,74,.3); }
+  .vbtn.liberado .vbtn-inner { background: linear-gradient(145deg, #FB923C, #EA580C); box-shadow: 0 4px 18px rgba(249,115,22,.45); }
+  .vbtn.aprovado .vbtn-inner { background: linear-gradient(145deg, #38BDF8, #0284C7); box-shadow: 0 4px 18px rgba(14,165,233,.5); }
+  .vbtn.solicitado .vbtn-inner { background: linear-gradient(145deg, #FCD34D, #F59E0B); color: #422006; box-shadow: 0 4px 18px rgba(234,179,8,.5); }
+  .vbtn.solicitado .vdesc { color: #3a2a00; }
+  .vbtn.solicitado .vsec { color: rgba(66,32,6,.72); }
+  .vbtn.solicitado .vvagas { color: #3a2a00; }
+  .vbtn.manutencao .vbtn-inner { background: linear-gradient(145deg, #8B5CF6, #7C3AED); box-shadow: 0 4px 18px rgba(124,58,237,.45); }
+  .vbtn.manutencao .vplaca { color: #111; text-shadow: 0 0 8px rgba(255,255,255,.6); }
+  .vbtn.manutencao .vdesc { color: rgba(255,255,255,.9); }
+  .vbtn.manutencao .vsec { color: rgba(255,255,255,.7); }
+  .vbtn.manutencao .vkml { color: #fff; background: rgba(0,0,0,.18); }
+  /* Animações de status */
+  @keyframes piscar {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,.55), 0 4px 18px rgba(220,38,38,.45); }
+      50% { box-shadow: 0 0 0 7px rgba(220,38,38,0), 0 4px 22px rgba(220,38,38,.7); }
+  }
+  @keyframes piscarFundo {
+      0%, 100% { background: linear-gradient(145deg, #F87171, #DC2626); }
+      50% { background: linear-gradient(145deg, #B91C1C, #7F1D1D); }
+  }
+  .vbtn.irregular {
+      animation: piscar 1s ease-in-out infinite;
+  }
+  .vbtn.irregular .vbtn-inner {
+      animation: piscarFundo 1s ease-in-out infinite;
+  }
+  @keyframes piscarLaranja {
+      0%, 100% { box-shadow: 0 4px 18px rgba(249,115,22,.45); }
+      50% { box-shadow: 0 0 0 8px rgba(249,115,22,.15), 0 4px 18px rgba(249,115,22,.6); }
+  }
+  .vbtn.liberado {
+      animation: piscarLaranja 1.8s ease-in-out infinite;
+  }
+  @keyframes piscarAzul {
+      0%, 100% { opacity: 1; box-shadow: 0 4px 18px rgba(14,165,233,.5); }
+      50% { opacity: .75; box-shadow: 0 4px 28px rgba(14,165,233,.85); }
+  }
+  .vbtn.aprovado {
+      animation: piscarAzul 2s ease-in-out infinite;
+  }
+  @keyframes piscarManutencao {
+      0%, 100% { opacity: 1; box-shadow: 0 4px 18px rgba(124,58,237,.45); }
+      50% { opacity: .7; box-shadow: 0 4px 28px rgba(124,58,237,.85); }
+  }
+  .vbtn.manutencao {
+      animation: piscarManutencao 2.5s ease-in-out infinite;
+  }
+  .vbtn.ativo .vbtn-inner {
+      background: linear-gradient(145deg, #22C55E, #16A34A);
+      box-shadow: 0 4px 18px rgba(22,163,74,.3);
+  }
+  /* Placa estilo Mercosul */
+  .vplaca-wrap {
+      background: #fff;
+      border-radius: 6px;
+      padding: 2px 8px 4px;
+      margin: 4px 0 2px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+      min-width: 118px;
+      text-align: center;
+  }
+  .vplaca-top {
+      background: #003399;
+      border-radius: 4px 4px 0 0;
+      padding: 1px 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: -2px -8px 3px;
+      font-size: 7px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: .1em;
+  }
+  .vplaca-pais, .vplaca-br {
+      font-size: 7px;
+      font-weight: 700;
+      color: #fff;
+  }
+  .vkml {
+      font-size: 9px;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(0,0,0,.18);
+      padding: 1px 6px;
+      border-radius: 99px;
+      margin-top: 2px;
+  }
+  .agenda-warn {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      margin-top: 2px;
+      display: inline-block;
+  }
+  .status-tag {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 9px;
+      display: inline-block;
+  }
+  .empty {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text3);
+      font-size: 13px;
+  }
+  /* Badges de status para a tabela (mantida para compatibilidade) */
+  .badge.guardado { background: #DCFCE7; color: #15803D; }
+  .badge.solicitado { background: #FEF3C7; color: #92400E; }
+  .badge.fora_garagem { background: #1f2937; color: #fff; }
+  .badge.aprovado { background: #E0F2FE; color: #0369A1; }
+  .badge.manutencao { background: #F5F3FF; color: #4C1D95; border: 1px solid #DDD6FE; }
+  .badge.trabalhando { background: #FEF9C3; color: #A16207; }
+  .badge.irregular { background: #FEE2E2; color: #991B1B; }
+  .badge.agendado { background: #DBEAFE; color: #1D4ED8; }
+  .badge.cancelado { background: var(--surface3); color: var(--text2); }
+  .badge.ausente { background: #EDE9FE; color: #5B21B6; }
+  .badge.fora_horario { background: #DCFCE7; color: #15803D; }
+
+  /* ═════════════════════════════════════════════════════════════════════════════
+     RESPONSIVIDADE MOBILE — VEÍCULOS E STATUS
+     ════════════════════════════════════════════════════════════════════════════ */
+  @media (max-width: 768px) {
+    /* Tabela de veículos: scroll horizontal para não quebrar o layout */
+    #veiculos-body {
+      display: block;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    #veiculos-body table {
+      min-width: 700px;
+      font-size: 10px;
+    }
+    #veiculos-body th, #veiculos-body td {
+      padding: 6px 4px;
+      white-space: nowrap;
+    }
+    #veiculos-body .btn-action {
+      padding: 4px 8px;
+      font-size: 10px;
+      margin: 1px;
+    }
+    
+    /* Cards de veículos da secretaria no home */
+    #veiculos-secretario-grid {
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    #veiculos-secretario-grid .vbtn {
+      border-radius: 12px;
+    }
+    #veiculos-secretario-grid .vbtn-inner {
+      padding: 12px 8px 10px;
+    }
+    #veiculos-secretario-grid .vbtn .vplaca {
+      font-size: 14px;
+    }
+    #veiculos-secretario-grid .vbtn .vdesc {
+      font-size: 10px;
+    }
+    #veiculos-secretario-grid .vbtn .vsec {
+      font-size: 8px;
+    }
+    
+    /* Ajuste do filtro de veículos em mobile */
+    #veiculos-filtro-secretaria,
+    #veiculos-filtro-terceiros,
+    #veiculos-busca {
+      font-size: 12px;
+      padding: 8px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    #veiculos-body table {
+      min-width: 600px;
+      font-size: 9px;
+    }
+    #veiculos-body th, #veiculos-body td {
+      padding: 4px 3px;
+    }
+  }
 </style>
 
 <!-- Modal para Edição de Usuários -->
@@ -2664,6 +2960,37 @@
       <div>
         <label>MODELO</label>
         <input type="text" id="edit-vei-modelo" placeholder="EX: GOL, SAVEIRO">
+      </div>
+      <div>
+        <label>TIPO DE VEÍCULO</label>
+        <select id="edit-vei-tipo">
+          <option value="🚗">🚗 Carro</option>
+          <option value="🚘">🚘 Sedan</option>
+          <option value="🚙">🚙 SUV</option>
+          <option value="🛻">🛻 Picape</option>
+          <option value="🚐">🚐 Van</option>
+          <option value="🚌">🚌 Ônibus</option>
+          <option value="🚎">🚎 Micro-ônibus</option>
+          <option value="🚑">🚑 Ambulância</option>
+          <option value="🚒">🚒 Bombeiros</option>
+          <option value="🚓">🚓 Viatura</option>
+          <option value="🚕">🚕 Táxi</option>
+          <option value="🏎️">🏎️ Esportivo</option>
+          <option value="🚚">🚚 Caminhão</option>
+          <option value="🚛">🚛 Carreta</option>
+          <option value="m:cacamba">🏗️ Caçamba</option>
+          <option value="m:trator">🚜 Trator</option>
+          <option value="m:pa">🏗️ Pá carregadeira</option>
+          <option value="m:retro">🏗️ Retroescavadeira</option>
+          <option value="m:patrol">🏗️ Patrol/Motoniv.</option>
+          <option value="🏗️">🏗️ Guindaste</option>
+          <option value="🏍️">🏍️ Moto</option>
+          <option value="🛵">🛵 Scooter</option>
+          <option value="🚲">🚲 Bicicleta</option>
+          <option value="🛺">🛺 Triciclo</option>
+          <option value="⛴️">⛴️ Barco/Balsa</option>
+          <option value="🚁">🚁 Helicóptero</option>
+        </select>
       </div>
       <div>
         <label>SECRETARIA (OPCIONAL)</label>
@@ -3155,10 +3482,56 @@
   </div>
   
   <div id="tab-geral">
+    <!-- ========== SEÇÃO 1: BUSCA GERAL (TOPO) — acima dos veículos ========== -->
+    <div class="card" style="margin-bottom: 20px; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border-left: 4px solid #3b82f6;">
+      <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 300px;">
+          <label style="display: block; margin-bottom: 8px; font-weight: bold; color: #1e40af;">
+            🔍 BUSCA GERAL
+          </label>
+          <input 
+            type="text" 
+            id="busca-geral" 
+            placeholder="Digite: NOME, PLACA, CPF, MOTORISTA..." 
+            style="width: 100%; padding: 12px; border: 2px solid #3b82f6; border-radius: 8px; font-size: 14px;"
+            oninput="aplicarBuscaGeral()"
+          >
+          <div style="font-size: 11px; color: #64748b; margin-top: 5px;">
+            💡 Busca parcial: digite qualquer parte (ex: "ABC", "MARIA", "123.456")
+          </div>
+          <div id="aviso-busca-secretaria" style="display: none; font-size: 11px; color: #f59e0b; margin-top: 5px; font-weight: bold;">
+            ⚠️ Busca restrita aos abastecimentos da sua secretaria
+          </div>
+        </div>
+        <div>
+          <button 
+            class="btn-save" 
+            onclick="limparBuscaGeral()" 
+            style="background: linear-gradient(135deg, #64748b 0%, #475569 100%); margin-top: 20px;"
+          >
+            🔄 LIMPAR BUSCA
+          </button>
+        </div>
+      </div>
+      <div id="busca-resultado" style="margin-top: 15px; padding: 10px; background: white; border-radius: 6px; display: none;">
+        <div style="font-weight: bold; color: #1e40af; margin-bottom: 5px;">📊 RESULTADOS:</div>
+        <div id="busca-resultado-texto" style="font-size: 13px; color: #64748b;"></div>
+      </div>
+    </div>
+    
+    <!-- ========== SEÇÃO: VEÍCULOS DA MINHA SECRETARIA (apenas secretários) ========== -->
+    <div class="card no-print" id="card-veiculos-secretario-home" style="display:none; margin-bottom:20px;">
+      <h3>🚗 VEÍCULOS DA MINHA SECRETARIA</h3>
+      <p style="font-size:12px;color:#64748b;margin-bottom:15px;">
+        Veículos cadastrados para a sua secretaria. Clique em um veículo para abastecê-lo.
+      </p>
+      <div class="frota-grid" id="veiculos-secretario-grid"></div>
+    </div>
+    
     <!-- ATENDENDO SOLICITAÇÃO: abastecimento é a função mais usada pelo secretário,
          então fica em evidência logo no topo da tela (antes até da busca geral). -->
     <!-- ========== SEÇÃO 2: NOVO ABASTECIMENTO (LOGO ABAIXO) ========== -->
-    <div class="card no-print" id="card-novo-abastecimento">
+    <div class="card no-print" id="card-novo-abastecimento" style="display:none;">
       <h3>⛽ NOVO ABASTECIMENTO</h3>
       
       <!-- CONTAINER PARA ALERTAS DINÂMICOS -->
@@ -3198,7 +3571,7 @@
         
         <div>
           <label>PLACA *</label>
-          <input type="text" id="f-placa" list="dl-placas" placeholder="ABC1D23 ou ABC1234" maxlength="8" oninput="mascaraPlaca(this); sugerir(this.value); verificarMediaEmTempoReal(); verificarLimiteEmTempoReal(); verificarVeiculoSelecionado(); verificarVeiculoPermitidoSecretaria(); mostrarUltimoKmVeiculo(); aplicarVinculoCpfDoVeiculo()">
+          <input type="text" id="f-placa" list="dl-placas" placeholder="ABC1D23 ou ABC1234" maxlength="8" oninput="mascaraPlaca(this); sugerir(this.value); verificarMediaEmTempoReal(); verificarLimiteEmTempoReal(); verificarVeiculoSelecionado(); verificarVeiculoPermitidoSecretaria(); mostrarUltimoKmVeiculo(); aplicarVinculoCpfDoVeiculo(); atualizarVisibilidadeKM()">
         </div>
         <div>
           <label>POSTO *</label>
@@ -3260,7 +3633,7 @@
           <label>DATA *</label>
           <input type="date" id="f-data">
         </div>
-        <div>
+        <div id="km-container">
           <label>KM ATUAL * <span style="font-size:9px; color:#64748b;">(Opcional para avulsos)</span></label>
           <input type="text" id="f-km" placeholder="12345,6" inputmode="decimal" oninput="aplicarMascaraKmVirgula(this); validarKmAtual(); verificarMediaEmTempoReal(); verificarLimiteEmTempoReal(); calcularMediaKmL()">
           <div id="f-km-ultimo-info" style="font-size:9px; color:#94a3b8; margin-top:-2px; margin-bottom:5px;"></div>
@@ -3368,43 +3741,6 @@
           </thead>
           <tbody id="emprestimos-body"></tbody>
         </table>
-      </div>
-    </div>
-    
-    <!-- ========== SEÇÃO 1: BUSCA GERAL (TOPO) ========== -->
-    <div class="card" style="margin-bottom: 20px; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border-left: 4px solid #3b82f6;">
-      <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <div style="flex: 1; min-width: 300px;">
-          <label style="display: block; margin-bottom: 8px; font-weight: bold; color: #1e40af;">
-            🔍 BUSCA GERAL
-          </label>
-          <input 
-            type="text" 
-            id="busca-geral" 
-            placeholder="Digite: NOME, PLACA, CPF, MOTORISTA..." 
-            style="width: 100%; padding: 12px; border: 2px solid #3b82f6; border-radius: 8px; font-size: 14px;"
-            oninput="aplicarBuscaGeral()"
-          >
-          <div style="font-size: 11px; color: #64748b; margin-top: 5px;">
-            💡 Busca parcial: digite qualquer parte (ex: "ABC", "MARIA", "123.456")
-          </div>
-          <div id="aviso-busca-secretaria" style="display: none; font-size: 11px; color: #f59e0b; margin-top: 5px; font-weight: bold;">
-            ⚠️ Busca restrita aos abastecimentos da sua secretaria
-          </div>
-        </div>
-        <div>
-          <button 
-            class="btn-save" 
-            onclick="limparBuscaGeral()" 
-            style="background: linear-gradient(135deg, #64748b 0%, #475569 100%); margin-top: 20px;"
-          >
-            🔄 LIMPAR BUSCA
-          </button>
-        </div>
-      </div>
-      <div id="busca-resultado" style="margin-top: 15px; padding: 10px; background: white; border-radius: 6px; display: none;">
-        <div style="font-weight: bold; color: #1e40af; margin-bottom: 5px;">📊 RESULTADOS:</div>
-        <div id="busca-resultado-texto" style="font-size: 13px; color: #64748b;"></div>
       </div>
     </div>
     
@@ -4139,6 +4475,37 @@
           <input type="text" id="vei-modelo" placeholder="EX: GOL, SAVEIRO">
         </div>
         <div>
+          <label>TIPO DE VEÍCULO</label>
+          <select id="vei-tipo">
+            <option value="🚗">🚗 Carro</option>
+            <option value="🚘">🚘 Sedan</option>
+            <option value="🚙">🚙 SUV</option>
+            <option value="🛻">🛻 Picape</option>
+            <option value="🚐">🚐 Van</option>
+            <option value="🚌">🚌 Ônibus</option>
+            <option value="🚎">🚎 Micro-ônibus</option>
+            <option value="🚑">🚑 Ambulância</option>
+            <option value="🚒">🚒 Bombeiros</option>
+            <option value="🚓">🚓 Viatura</option>
+            <option value="🚕">🚕 Táxi</option>
+            <option value="🏎️">🏎️ Esportivo</option>
+            <option value="🚚">🚚 Caminhão</option>
+            <option value="🚛">🚛 Carreta</option>
+            <option value="m:cacamba">🏗️ Caçamba</option>
+            <option value="m:trator">🚜 Trator</option>
+            <option value="m:pa">🏗️ Pá carregadeira</option>
+            <option value="m:retro">🏗️ Retroescavadeira</option>
+            <option value="m:patrol">🏗️ Patrol/Motoniv.</option>
+            <option value="🏗️">🏗️ Guindaste</option>
+            <option value="🏍️">🏍️ Moto</option>
+            <option value="🛵">🛵 Scooter</option>
+            <option value="🚲">🚲 Bicicleta</option>
+            <option value="🛺">🛺 Triciclo</option>
+            <option value="⛴️">⛴️ Barco/Balsa</option>
+            <option value="🚁">🚁 Helicóptero</option>
+          </select>
+        </div>
+        <div>
           <label>SECRETARIA (OPCIONAL)</label>
           <select id="vei-sec">
             <option value="">NENHUMA (COMPARTILHADO)</option>
@@ -4257,25 +4624,7 @@
         <button class="btn-save" style="background: linear-gradient(135deg, #64748b 0%, #475569 100%);" onclick="imprimirVeiculos()">🖨️ IMPRIMIR VEÍCULOS</button>
         <button class="btn-save" style="background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);" onclick="exportarPDFVeiculos()">📄 EXPORTAR PDF</button>
       </div>
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>PLACA</th>
-              <th>MODELO</th>
-              <th>SECRETARIA</th>
-              <th>MOTORISTA PADRÃO</th>
-              <th>CPF MOTORISTA</th>
-              <th>COMBUSTÍVEL</th>
-              <th>ANO</th>
-              <th>TERCEIROS</th>
-              <th>SEM KM</th>
-              <th class="no-print">AÇÕES</th>
-            </tr>
-          </thead>
-          <tbody id="veiculos-body"></tbody>
-        </table>
-      </div>
+      <div id="veiculos-body"></div>
       <div id="veiculos-print-titulo" class="only-print" style="display:none; text-align:center; margin-bottom:10px;">
         <h2>🚗 Veículos Cadastrados — Controle de Gasolina</h2>
         <p id="veiculos-print-subtitulo"></p>
@@ -6599,13 +6948,12 @@
       return;
     }
     
-    // Buscar abastecimentos deste CPF
-    const historico = cache
+    // Buscar abastecimentos deste CPF (todos, sem limitar a 5 inicialmente)
+    const historicoCompleto = cache
       .filter(x => x.cpf && x.cpf.replace(/\D/g, '') === cpf)
-      .sort((a, b) => b.timestamp - a.timestamp)
-      .slice(0, 5); // Últimos 5
+      .sort((a, b) => b.timestamp - a.timestamp);
     
-    if (historico.length === 0) {
+    if (historicoCompleto.length === 0) {
       historicoDiv.style.display = 'block';
       historicoContent.innerHTML = `
         <div style="font-size:11px; color:#64748b; text-align:center; padding:10px;">
@@ -6613,18 +6961,25 @@
           <span style="font-size:10px;">Este é o primeiro registro deste CPF</span>
         </div>
       `;
+      historicoDiv.dataset.expandido = 'false';
+      historicoDiv.dataset.total = '0';
       return;
     }
     
-    // Mostrar histórico
-    const totalGasto = historico.reduce((acc, h) => acc + h.valor, 0);
-    const totalLitros = historico.reduce((acc, h) => acc + h.litro, 0);
+    // Armazena o histórico completo no elemento para uso do botão de expandir
+    historicoDiv.dataset.expandido = 'false';
+    historicoDiv.dataset.total = historicoCompleto.length;
+    historicoDiv.dataset.cpf = cpf;
+    
+    // Calcular totais baseado em TODOS os registros
+    const totalGasto = historicoCompleto.reduce((acc, h) => acc + h.valor, 0);
+    const totalLitros = historicoCompleto.reduce((acc, h) => acc + h.litro, 0);
     
     let html = `
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px; text-align:center;">
         <div>
           <div style="font-size:9px; color:#64748b;">ABASTECIMENTOS</div>
-          <div style="font-size:14px; font-weight:bold; color:#1e40af;">${historico.length}</div>
+          <div style="font-size:14px; font-weight:bold; color:#1e40af;">${historicoCompleto.length}</div>
         </div>
         <div>
           <div style="font-size:9px; color:#64748b;">TOTAL GASTO</div>
@@ -6635,22 +6990,181 @@
           <div style="font-size:14px; font-weight:bold; color:#1e40af;">${totalLitros.toFixed(1)}L</div>
         </div>
       </div>
-      <div style="font-size:10px; color:#64748b; margin-bottom:6px; font-weight:bold;">ÚLTIMOS ABASTECIMENTOS:</div>
+      <div style="font-size:10px; color:#64748b; margin-bottom:6px; font-weight:bold; display:flex; justify-content:space-between; align-items:center;">
+        <span>ÚLTIMOS ABASTECIMENTOS</span>
+        ${historicoCompleto.length > 0 ? `
+          <button id="btn-expandir-cpf" style="background:none;border:none;color:#1e40af;cursor:pointer;font-size:11px;font-weight:bold;padding:0;margin:0;" onclick="toggleHistoricoCPF()">
+            <span id="icone-expandir-cpf">▼</span> Ver todos (${historicoCompleto.length})
+          </button>
+        ` : ''}
+      </div>
+      <div id="lista-abastecimentos-cpf" style="display:none;">
     `;
     
-    historico.forEach((h, i) => {
-      const dataFormatada = new Date(h.timestamp).toLocaleDateString('pt-BR');
-      html += `
-        <div style="font-size:10px; padding:6px; background:white; border-radius:4px; margin-bottom:4px; display:flex; justify-content:space-between;">
-          <span>${dataFormatada} • ${h.posto}</span>
-          <span style="font-weight:bold; color:#1e40af;">${h.litro.toFixed(1)}L • R$ ${formatarMoeda(h.valor)}</span>
-        </div>
-      `;
-    });
+    // NÃO mostra nenhum item inicialmente — só aparece ao clicar em "Ver todos"
+    html += `</div>`; // fecha lista-abastecimentos-cpf
     
     historicoContent.innerHTML = html;
     historicoDiv.style.display = 'block';
   }
+  
+  // Alterna entre mostrar 5 e mostrar todos os abastecimentos do CPF
+  function toggleHistoricoCPF() {
+    const historicoDiv = document.getElementById('historico-cpf');
+    const icone = document.getElementById('icone-expandir-cpf');
+    const btn = document.getElementById('btn-expandir-cpf');
+    if (!historicoDiv || !icone || !btn) return;
+    
+    const cpf = historicoDiv.dataset.cpf;
+    const expandido = historicoDiv.dataset.expandido === 'true';
+    const total = parseInt(historicoDiv.dataset.total) || 0;
+    
+    const lista = document.getElementById('lista-abastecimentos-cpf');
+    if (!lista) return;
+    
+    if (!expandido) {
+      // Mostrar todos
+      const historicoCompleto = cache
+        .filter(x => x.cpf && x.cpf.replace(/\D/g, '') === cpf)
+        .sort((a, b) => b.timestamp - a.timestamp);
+      
+      let html = '';
+      historicoCompleto.forEach((h) => {
+        const dataFormatada = new Date(h.timestamp).toLocaleDateString('pt-BR');
+        html += `
+          <div style="font-size:10px; padding:6px; background:white; border-radius:4px; margin-bottom:4px; display:flex; justify-content:space-between;">
+            <span>${dataFormatada} • ${h.posto}</span>
+            <span style="font-weight:bold; color:#1e40af;">${h.litro.toFixed(1)}L • R$ ${formatarMoeda(h.valor)}</span>
+          </div>
+        `;
+      });
+      lista.innerHTML = html;
+      icone.textContent = '▲';
+      btn.innerHTML = `<span id="icone-expandir-cpf">▲</span> Ver menos (${total})`;
+      historicoDiv.dataset.expandido = 'true';
+    } else {
+      // Recolher: não mostra nenhum item
+      lista.innerHTML = '';
+      icone.textContent = '▼';
+      btn.innerHTML = `<span id="icone-expandir-cpf">▼</span> Ver todos (${total})`;
+      historicoDiv.dataset.expandido = 'false';
+    }
+  }
+  window.toggleHistoricoCPF = toggleHistoricoCPF;
+
+  // ══════════════════════════════════════════════════════════════════
+  // NOVO: EXPANDIR/RECOLHER HISTÓRICO DE ABASTECIMENTOS DO VEÍCULO
+  // Mostra todos os abastecimentos do veículo ao clicar em "Ver todos (N)"
+  // ══════════════════════════════════════════════════════════════════
+  function toggleHistoricoVeiculo(placa) {
+    const containerAlertas = document.getElementById('alertas-abastecimento');
+    if (!containerAlertas) return;
+
+    // Encontra o histórico-container deste veículo dentro dos alertas
+    const historicoContainer = containerAlertas.querySelector('.historico-container');
+    if (!historicoContainer) return;
+
+    // Armazena o total no atributo data do container (salvo na primeira abertura)
+    let total = parseInt(historicoContainer.dataset.total || '0');
+    let expandido = historicoContainer.dataset.expandido === 'true';
+
+    if (!total) {
+      // Primeira vez: conta todos os abastecimentos do veículo
+      const todos = cache
+        .filter(x => x.placa === placa)
+        .sort((a, b) => b.timestamp - a.timestamp);
+      total = todos.length;
+      historicoContainer.dataset.total = total;
+    }
+
+    const lista = historicoContainer.querySelector('.historico-lista');
+    const btn = containerAlertas.querySelector('#btn-expandir-veiculo');
+    const icone = containerAlertas.querySelector('#icone-expandir-veiculo');
+
+    if (!lista || !btn || !icone) return;
+
+    if (!expandido) {
+      // Mostrar todos
+      const todos = cache
+        .filter(x => x.placa === placa)
+        .sort((a, b) => b.timestamp - a.timestamp);
+
+      let html = '';
+      todos.forEach((abast) => {
+        const dataAbast = new Date(abast.data);
+        const dataFormatada = dataAbast.toLocaleDateString('pt-BR');
+        const horaFormatada = dataAbast.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        html += `
+          <div class="historico-item">
+            <div class="historico-item-header">
+              <div class="historico-item-data">📅 ${dataFormatada} ${horaFormatada}</div>
+              <div class="historico-item-valor">💰 R$ ${abast.valor ? abast.valor.toFixed(2) : '0.00'}</div>
+            </div>
+            <div class="historico-item-detalhes">
+              <div class="historico-item-detalhe">
+                <div class="historico-item-detalhe-label">LITROS</div>
+                <div class="historico-item-detalhe-value">⛽ ${abast.litros ? abast.litros.toFixed(2) : '0.00'}L</div>
+              </div>
+              <div class="historico-item-detalhe">
+                <div class="historico-item-detalhe-label">KM</div>
+                <div class="historico-item-detalhe-value">🛣️ ${abast.km ? abast.km.toFixed(1) : '0.0'}</div>
+              </div>
+              <div class="historico-item-detalhe">
+                <div class="historico-item-detalhe-label">KM/L</div>
+                <div class="historico-item-detalhe-value">📊 ${abast.kml ? abast.kml.toFixed(2) : 'N/A'}</div>
+              </div>
+            </div>
+            ${abast.posto ? `<div style="font-size:10px; color:#64748b; margin-top:5px;">🏪 ${abast.posto}</div>` : ''}
+          </div>
+        `;
+      });
+      lista.innerHTML = html;
+      icone.textContent = '▲';
+      btn.innerHTML = `<span id="icone-expandir-veiculo">▲</span> Ver menos (${total})`;
+      historicoContainer.dataset.expandido = 'true';
+    } else {
+      // Voltar para apenas 5
+      const ultimos = cache
+        .filter(x => x.placa === placa)
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 5);
+
+      let html = '';
+      ultimos.forEach((abast) => {
+        const dataAbast = new Date(abast.data);
+        const dataFormatada = dataAbast.toLocaleDateString('pt-BR');
+        const horaFormatada = dataAbast.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        html += `
+          <div class="historico-item">
+            <div class="historico-item-header">
+              <div class="historico-item-data">📅 ${dataFormatada} ${horaFormatada}</div>
+              <div class="historico-item-valor">💰 R$ ${abast.valor ? abast.valor.toFixed(2) : '0.00'}</div>
+            </div>
+            <div class="historico-item-detalhes">
+              <div class="historico-item-detalhe">
+                <div class="historico-item-detalhe-label">LITROS</div>
+                <div class="historico-item-detalhe-value">⛽ ${abast.litros ? abast.litros.toFixed(2) : '0.00'}L</div>
+              </div>
+              <div class="historico-item-detalhe">
+                <div class="historico-item-detalhe-label">KM</div>
+                <div class="historico-item-detalhe-value">🛣️ ${abast.km ? abast.km.toFixed(1) : '0.0'}</div>
+              </div>
+              <div class="historico-item-detalhe">
+                <div class="historico-item-detalhe-label">KM/L</div>
+                <div class="historico-item-detalhe-value">📊 ${abast.kml ? abast.kml.toFixed(2) : 'N/A'}</div>
+              </div>
+            </div>
+            ${abast.posto ? `<div style="font-size:10px; color:#64748b; margin-top:5px;">🏪 ${abast.posto}</div>` : ''}
+          </div>
+        `;
+      });
+      lista.innerHTML = html;
+      icone.textContent = '▼';
+      btn.innerHTML = `<span id="icone-expandir-veiculo">▼</span> Ver todos (${total})`;
+      historicoContainer.dataset.expandido = 'false';
+    }
+  }
+  window.toggleHistoricoVeiculo = toggleHistoricoVeiculo;
   
   // FUNÇÃO: Buscar histórico de abastecimentos VIP por CPF
   function buscarHistoricoDiversasPorCPF() {
@@ -7172,6 +7686,7 @@
       // (pendentes) de ser exibida nem o atualizarPendentes() de rodar.
       try { renderizar(); } catch (e) { console.error('Erro em renderizar() no login:', e); }
       try { calcularDadosMesAnterior(); } catch (e) { console.error('Erro em calcularDadosMesAnterior():', e); }
+      try { carregarVeiculosSecretarioHome(); } catch (e) { console.error('Erro ao carregar veículos do secretário no home:', e); }
       try { switchTab(abaInicial); } catch (e) { console.error('Erro em switchTab():', e); }
     }, 100);
   }
@@ -17125,6 +17640,7 @@
     
     const placa = normPlaca(document.getElementById('vei-placa').value);
     const modelo = document.getElementById('vei-modelo').value.toUpperCase().trim();
+    const tipo = document.getElementById('vei-tipo').value;
     const secretaria = document.getElementById('vei-sec').value;
     const motorista = document.getElementById('vei-motorista').value.toUpperCase().trim();
     const cpfMotorista = document.getElementById('vei-cpf').value.trim();
@@ -17154,6 +17670,7 @@
       placa: placa,
       modelo: modelo,
       descricao: modelo,                // compatibilidade: a frota usa "descricao"
+      tipo: tipo,                       // tipo do veículo (emoji/SVG compartilhado com o Controle de Frota)
       secretaria: secretaria,           // usado para restringir o abastecimento à secretaria do veículo
       motorista: motorista,
       cpfMotorista: cpfMotorista,
@@ -17201,6 +17718,7 @@
       document.getElementById('edit-vei-id').value = id;
       document.getElementById('edit-vei-placa').value = v.placa || '';
       document.getElementById('edit-vei-modelo').value = v.modelo || v.descricao || '';
+      document.getElementById('edit-vei-tipo').value = v.tipo || '🚗';
       document.getElementById('edit-vei-sec').value = v.secretaria || '';
       document.getElementById('edit-vei-motorista').value = v.motorista || '';
       document.getElementById('edit-vei-cpf').value = v.cpfMotorista || '';
@@ -17237,10 +17755,11 @@
       const idx = arr.findIndex(v => v && normPlaca(v.placa) === placaN);
       if (idx > -1) {
         const updates = { terceiros: terceiros ? 1 : null };
-        // Também sincroniza "Sem KM" se o campo existir na frota
+        // Também sincroniza "Sem KM" e "tipo" se existirem na frota
         try {
           const vFrota = arr[idx];
           if (vFrota && vFrota.semKm !== undefined) updates.semKm = vFrota.semKm ? 1 : null;
+          if (vFrota && vFrota.tipo !== undefined) updates.tipo = vFrota.tipo;
         } catch (e) {}
         db.ref('frota/dados/veiculos/' + idx).update(updates).catch(err => {
           console.warn('Não foi possível sincronizar dados do veículo com a Frota:', err);
@@ -17261,6 +17780,7 @@
     const placaAntiga = (document.getElementById('edit-vei-placa-antiga').value || '').trim();
     const placaNova = normPlaca(document.getElementById('edit-vei-placa').value || '');
     const modelo = document.getElementById('edit-vei-modelo').value.toUpperCase().trim();
+    const tipo = document.getElementById('edit-vei-tipo').value;
     const secretaria = document.getElementById('edit-vei-sec').value;
     const motorista = document.getElementById('edit-vei-motorista').value.toUpperCase().trim();
     const cpfMotorista = document.getElementById('edit-vei-cpf').value.trim();
@@ -17300,6 +17820,7 @@
       placa: placaNova,
       modelo: modelo,
       descricao: modelo,             // compatibilidade: a frota usa "descricao"
+      tipo: tipo,                     // tipo do veículo (emoji/SVG compartilhado com o Controle de Frota)
       secretaria: secretaria,
       motorista: motorista,
       cpfMotorista: cpfMotorista,
@@ -17661,8 +18182,23 @@
         }
         
         algumExibido = true;
+        
+        // Determina o status visual baseado nos dados do cadastro (mesma lógica do Controle de Frota)
+        let statusClasse = 'guardado';
+        let statusLabel = 'Guardado';
+        if (v.ativo === false) {
+          statusClasse = 'irregular';
+          statusLabel = 'Inativo';
+        } else if (v.terceiros) {
+          statusClasse = 'aprovado';
+          statusLabel = 'Terceiros';
+        } else if (v.semKm) {
+          statusClasse = 'fora_horario';
+          statusLabel = 'Sem KM';
+        }
+        
         _linhasVeiculosHtml += `
-          <tr>
+          <tr class="veiculo-row ${statusClasse}">
             <td><b>${v.placa}</b>${v.ativo === false ? ' <span class="badge badge-danger" title="Abastecimento bloqueado enquanto estiver inativo">⛔ INATIVO</span>' : ''}</td>
             <td>${v.modelo || v.descricao || '---'}</td>
             <td>${v.secretaria || 'COMPARTILHADO'}</td>
@@ -17672,6 +18208,7 @@
             <td>${v.ano || '---'}</td>
             <td>${v.terceiros ? '<span class="badge badge-warning">🚚 TERCEIROS</span>' : '---'}</td>
             <td>${v.semKm ? '<span class="badge badge-info">📏 SEM KM</span>' : '---'}</td>
+            <td><span class="badge ${statusClasse}">${statusLabel}</span></td>
             <td class="no-print">
               <button class="btn-action" style="background:#8b5cf6;color:white;" onclick="gerarQRCodeModal('${v.placa}')">📱 QR CODE</button>
               ${temPermissao('gerenciar_veiculos') ? `
@@ -20618,11 +21155,14 @@
       const modal = document.getElementById('modal-historico-veiculo');
       const content = document.getElementById('historico-veiculo-content');
       
-      // Buscar últimos 5 abastecimentos autorizados do veículo
-      const ultimos = cache
+      // Buscar TODOS os abastecimentos autorizados do veículo para contar o total
+      const todos = cache
         .filter(x => x.placa === placa && x.status === STATUS.AUTORIZADO)
-        .sort((a, b) => b.timestamp - a.timestamp)
-        .slice(0, 5);
+        .sort((a, b) => b.timestamp - a.timestamp);
+      
+      // Mostrar inicialmente apenas os últimos 5
+      const ultimos = todos.slice(0, 5);
+      const total = todos.length;
       
       let html = `
         <div style="background:#f8fafc; padding:15px; border-radius:8px; margin-bottom:15px;">
@@ -20636,7 +21176,7 @@
         </div>
       `;
       
-      if (ultimos.length === 0) {
+      if (total === 0) {
         html += `
           <div style="text-align:center; padding:40px 20px; background:white; border-radius:8px;">
             <div style="font-size:48px; margin-bottom:10px;">📭</div>
@@ -20646,8 +21186,13 @@
         `;
       } else {
         html += `
-          <div style="margin-bottom:10px;">
-            <strong style="color:var(--primary);">📋 ÚLTIMOS ${ultimos.length} ABASTECIMENTOS:</strong>
+          <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:var(--primary);">📋 ÚLTIMOS ${Math.min(5, total)} ABASTECIMENTOS:</strong>
+            ${total > 5 ? `
+              <button id="btn-expandir-veiculo-modal" style="background:none;border:none;color:#1e40af;cursor:pointer;font-size:11px;font-weight:bold;padding:0;" onclick="toggleHistoricoVeiculoModal('${placa}', '${tipoAbastecimento}')">
+                <span id="icone-expandir-veiculo-modal">▼</span> Ver todos (${total})
+              </button>
+            ` : ''}
           </div>
           <div class="table-wrapper">
             <table style="font-size:11px;">
@@ -20664,7 +21209,7 @@
                   <th>VALOR</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody id="tbody-historico-veiculo-modal">
         `;
         
         ultimos.forEach(abast => {
@@ -20698,10 +21243,10 @@
           </div>
         `;
         
-        // Calcular totais
-        const totalLitros = ultimos.reduce((sum, a) => sum + a.litro, 0);
-        const totalValor = ultimos.reduce((sum, a) => sum + a.valor, 0);
-        const mediasValidas = ultimos.map(a => calcularMedia(a)).filter(m => m > 0);
+        // Calcular totais baseado em TODOS os registros
+        const totalLitros = todos.reduce((sum, a) => sum + a.litro, 0);
+        const totalValor = todos.reduce((sum, a) => sum + a.valor, 0);
+        const mediasValidas = todos.map(a => calcularMedia(a)).filter(m => m > 0);
         const mediaGeral = mediasValidas.length > 0 
           ? mediasValidas.reduce((sum, m) => sum + m, 0) / mediasValidas.length 
           : 0;
@@ -20727,9 +21272,103 @@
       content.innerHTML = html;
       modal.style.display = 'flex';
       
+      // Armazenar dados para uso da função toggle
+      content.dataset.placa = placa;
+      content.dataset.tipoAbastecimento = tipoAbastecimento;
+      content.dataset.total = total;
+      content.dataset.expandido = 'false';
+      
       callbackConfirmarHistorico = resolve;
     });
   }
+  
+  // Alternar entre mostrar 5 e mostrar todos os abastecimentos do veículo no modal
+  function toggleHistoricoVeiculoModal(placa, tipoAbastecimento) {
+    const modal = document.getElementById('modal-historico-veiculo');
+    const content = document.getElementById('historico-veiculo-content');
+    const tbody = document.getElementById('tbody-historico-veiculo-modal');
+    const btn = document.getElementById('btn-expandir-veiculo-modal');
+    const icone = document.getElementById('icone-expandir-veiculo-modal');
+    
+    if (!content || !tbody || !btn || !icone) return;
+    
+    const expandido = content.dataset.expandido === 'true';
+    const total = parseInt(content.dataset.total) || 0;
+    
+    if (!expandido) {
+      // Mostrar todos
+      const todos = cache
+        .filter(x => x.placa === placa && x.status === STATUS.AUTORIZADO)
+        .sort((a, b) => b.timestamp - a.timestamp);
+      
+      let html = '';
+      todos.forEach(abast => {
+        const media = calcularMedia(abast);
+        const limiteAlerta = LIMITES_ALERTA[abast.tipo];
+        const classeAlerta = (media > 0 && media < limiteAlerta) ? 'style="background:#fef2f2;"' : '';
+        
+        html += `
+          <tr ${classeAlerta}>
+            <td>${new Date(abast.data).toLocaleDateString('pt-BR')}</td>
+            <td style="font-size:10px;">
+              ${abast.horario 
+                ? `🕐 ${abast.horario}` 
+                : `--:--`
+              }
+            </td>
+            <td style="font-size:10px;">${abast.secretaria}</td>
+            <td>${abast.posto || '---'}</td>
+            <td><span class="badge">${abast.tipo}</span></td>
+            <td><strong>${abast.litro.toFixed(2)} L</strong></td>
+            <td>${abast.km > 0 ? abast.km.toLocaleString('pt-BR') : '---'}</td>
+            <td>${media > 0 ? media.toFixed(2) + ' km/l' : '---'}</td>
+            <td><strong>R$ ${formatarMoeda(abast.valor)}</strong></td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+      icone.textContent = '▲';
+      btn.innerHTML = `<span id="icone-expandir-veiculo-modal">▲</span> Ver menos (${total})`;
+      content.dataset.expandido = 'true';
+    } else {
+      // Voltar para apenas 5
+      const ultimos = cache
+        .filter(x => x.placa === placa && x.status === STATUS.AUTORIZADO)
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 5);
+      
+      let html = '';
+      ultimos.forEach(abast => {
+        const media = calcularMedia(abast);
+        const limiteAlerta = LIMITES_ALERTA[abast.tipo];
+        const classeAlerta = (media > 0 && media < limiteAlerta) ? 'style="background:#fef2f2;"' : '';
+        
+        html += `
+          <tr ${classeAlerta}>
+            <td>${new Date(abast.data).toLocaleDateString('pt-BR')}</td>
+            <td style="font-size:10px;">
+              ${abast.horario 
+                ? `🕐 ${abast.horario}` 
+                : `--:--`
+              }
+            </td>
+            <td style="font-size:10px;">${abast.secretaria}</td>
+            <td>${abast.posto || '---'}</td>
+            <td><span class="badge">${abast.tipo}</span></td>
+            <td><strong>${abast.litro.toFixed(2)} L</strong></td>
+            <td>${abast.km > 0 ? abast.km.toLocaleString('pt-BR') : '---'}</td>
+            <td>${media > 0 ? media.toFixed(2) + ' km/l' : '---'}</td>
+            <td><strong>R$ ${formatarMoeda(abast.valor)}</strong></td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+      icone.textContent = '▼';
+      btn.innerHTML = `<span id="icone-expandir-veiculo-modal">▼</span> Ver todos (${total})`;
+      content.dataset.expandido = 'false';
+    }
+  }
+  window.toggleHistoricoVeiculoModal = toggleHistoricoVeiculoModal;
   
   function fecharModalHistoricoVeiculo(confirmar) {
     const modal = document.getElementById('modal-historico-veiculo');
@@ -20917,6 +21556,7 @@
     
     // Buscar e exibir últimos 5 abastecimentos
     const ultimos = await buscarUltimosAbastecimentos(placa, 5);
+    const todos = await buscarUltimosAbastecimentos(placa, 999); // todos para contar
     
     if (ultimos.length > 0 && containerAlertas) {
       let htmlHistorico = `
@@ -20957,6 +21597,17 @@
         `;
       }
       
+      // Botão para expandir/recolher (apenas se houver mais de 5)
+      if (todos.length > 5) {
+        htmlHistorico += `
+          <div style="margin-top:8px; text-align:center;">
+            <button id="btn-expandir-veiculo" style="background:none;border:none;color:#1e40af;cursor:pointer;font-size:11px;font-weight:bold;padding:0;" onclick="toggleHistoricoVeiculo('${placa}')">
+              <span id="icone-expandir-veiculo">▼</span> Ver todos (${todos.length})
+            </button>
+          </div>
+        `;
+      }
+      
       // Calcular e exibir média
       const mediaKmL = await calcularMediaKmLVeiculo(placa);
       
@@ -20980,7 +21631,168 @@
       containerAlertas.innerHTML += htmlHistorico;
     }
   }
-  
+
+  // ══════════════════════════════════════════════════════════════════
+  // NOVO: OCULTAR CAMPO KM QUANDO VEÍCULO É "SEM KM"
+  // Quando o veículo selecionado tem semKm=true no cadastro, o campo KM ATUAL
+  // fica oculto (não é mais obrigatório nem exibido).
+  // ══════════════════════════════════════════════════════════════════
+  function atualizarVisibilidadeKM() {
+    try {
+      const placa = obterPlacaSelecionada ? obterPlacaSelecionada() : '';
+      const kmContainer = document.getElementById('km-container');
+      const inputKm = document.getElementById('f-km');
+      if (!kmContainer || !inputKm) return;
+
+      if (!placa || placa.length < 7) {
+        // Sem placa válida: mostra o container (comportamento padrão)
+        kmContainer.style.display = '';
+        return;
+      }
+
+      const veiculo = (veiculos || []).find(v => normPlaca(v.placa) === normPlaca(placa));
+      const ehSemKm = veiculo && veiculo.semKm === true;
+
+      if (ehSemKm) {
+        kmContainer.style.display = 'none';
+        // Limpa o valor para não enviar KM quando o veículo é sem KM
+        inputKm.value = '';
+        // Esconde também o destaque de última KM
+        const destaque = document.getElementById('f-km-ultimo-destaque');
+        if (destaque) destaque.style.display = 'none';
+      } else {
+        kmContainer.style.display = '';
+      }
+    } catch (e) {
+      // Em caso de erro, mantém o container visível (não bloqueia o usuário)
+      const kmContainer = document.getElementById('km-container');
+      if (kmContainer) kmContainer.style.display = '';
+    }
+  }
+  window.atualizarVisibilidadeKM = atualizarVisibilidadeKM;
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // NOVO: CARREGAR VEÍCULOS DA SECRETARIA DO USUÁRIO NO HOME (apenas secretários)
+  // Exibe cards no mesmo padrão visual do Controle de Frota, só para a secretaria do usuário logado.
+  // ══════════════════════════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════════════════════════
+  // TIPOS DE VEÍCULO E ÍCONES — compartilhados com o Controle de Frota
+  // ══════════════════════════════════════════════════════════════════════════════
+  var TIPOS_VEI=[{e:'🚗',n:'Carro'},{e:'🚘',n:'Sedan'},{e:'🚙',n:'SUV'},{e:'🛻',n:'Picape'},{e:'🚐',n:'Van'},{e:'🚌',n:'Ônibus'},{e:'🚎',n:'Micro-ônibus'},{e:'🚑',n:'Ambulância'},{e:'🚒',n:'Bombeiros'},{e:'🚓',n:'Viatura'},{e:'🚕',n:'Táxi'},{e:'🏎️',n:'Esportivo'},{e:'🚚',n:'Caminhão'},{e:'🚛',n:'Carreta'},{e:'m:cacamba',n:'Caçamba'},{e:'m:trator',n:'Trator'},{e:'m:pa',n:'Pá carregadeira'},{e:'m:retro',n:'Retroescavadeira'},{e:'m:patrol',n:'Patrol/Motoniv.'},{e:'🏗️',n:'Guindaste'},{e:'🏍️',n:'Moto'},{e:'🛵',n:'Scooter'},{e:'🚲',n:'Bicicleta'},{e:'🛺',n:'Triciclo'},{e:'⛴️',n:'Barco/Balsa'},{e:'🚁',n:'Helicóptero'}];
+  // Ícones SVG desenhados para máquinas pesadas (não existem como emoji no Unicode)
+  var ICONES_SVG={
+    'm:trator':'<svg viewBox="0 0 28 20" width="1.15em" height="1.15em" style="vertical-align:middle;display:inline-block"><circle cx="20" cy="13.5" r="6" fill="#1b1b1b"/><circle cx="20" cy="13.5" r="2.4" fill="#cfcfcf"/><circle cx="7" cy="15" r="3.4" fill="#1b1b1b"/><circle cx="7" cy="15" r="1.3" fill="#cfcfcf"/><path d="M3 13 L3 10.5 L9.5 10.5 L11.5 4.5 L15.5 4.5 L15.5 10.5 L26.5 10.5 L26.5 13.5 L25 13.5" fill="#F5B301" stroke="#7a5c00" stroke-width="0.7" stroke-linejoin="round"/><rect x="11.7" y="5" width="3.6" height="5.2" fill="#7fc4ef"/><rect x="4.6" y="5.5" width="1" height="5" rx="0.5" fill="#444"/></svg>',
+    'm:pa':'<svg viewBox="0 0 28 20" width="1.15em" height="1.15em" style="vertical-align:middle;display:inline-block"><circle cx="9" cy="14" r="4.6" fill="#1b1b1b"/><circle cx="9" cy="14" r="1.8" fill="#cfcfcf"/><circle cx="20.5" cy="14" r="4.6" fill="#1b1b1b"/><circle cx="20.5" cy="14" r="1.8" fill="#cfcfcf"/><path d="M13.5 9 L7 9 L2 12.6 L13.5 12.6 Z" fill="#F5B301" stroke="#7a5c00" stroke-width="0.7" stroke-linejoin="round"/><path d="M3 10.4 L3 15.6 L1 15.6 L1 11 Z" fill="#555"/><path d="M14 5.5 L24.5 5.5 L24.5 12 L13 12 L13 8 Z" fill="#F5B301" stroke="#7a5c00" stroke-width="0.7" stroke-linejoin="round"/><rect x="15" y="3.6" width="6" height="3" rx="0.6" fill="#7fc4ef"/></svg>',
+    'm:retro':'<svg viewBox="0 0 28 20" width="1.15em" height="1.15em" style="vertical-align:middle;display:inline-block"><circle cx="8" cy="15" r="3.4" fill="#1b1b1b"/><circle cx="8" cy="15" r="1.3" fill="#cfcfcf"/><circle cx="19" cy="15" r="4.4" fill="#1b1b1b"/><circle cx="19" cy="15" r="1.7" fill="#cfcfcf"/><path d="M9.5 10.5 L4 10.5 L1.5 12.8 L9.5 12.8 Z" fill="#F5B301" stroke="#7a5c00" stroke-width="0.6"/><rect x="0.6" y="10.2" width="1.7" height="3.6" fill="#555"/><rect x="9.5" y="5.5" width="7" height="6.5" rx="1" fill="#F5B301" stroke="#7a5c00" stroke-width="0.7"/><rect x="10.6" y="6.3" width="5" height="3" fill="#7fc4ef"/><path d="M16 7.5 L21.5 4 L23.6 5.6" stroke="#7a5c00" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M22.4 5 L26 6.4 L24.4 9.6 Z" fill="#555"/></svg>',
+    'm:patrol':'<svg viewBox="0 0 28 20" width="1.15em" height="1.15em" style="vertical-align:middle;display:inline-block"><circle cx="5" cy="15" r="3" fill="#1b1b1b"/><circle cx="21.5" cy="15" r="3.4" fill="#1b1b1b"/><circle cx="21.5" cy="15" r="1.3" fill="#cfcfcf"/><path d="M5 11.5 L24 11.5 L24 9.5 L7 9.5 L4 6 L3 6 L5.5 9.5 Z" fill="#F5B301" stroke="#7a5c00" stroke-width="0.6" stroke-linejoin="round"/><rect x="17.5" y="4.5" width="7" height="6.5" rx="1" fill="#F5B301" stroke="#7a5c00" stroke-width="0.7"/><rect x="18.5" y="5.3" width="5" height="3" fill="#7fc4ef"/><path d="M9.5 12 L16 15.5" stroke="#666" stroke-width="2" stroke-linecap="round"/></svg>',
+    'm:cacamba':'<svg viewBox="0 0 28 20" width="1.15em" height="1.15em" style="vertical-align:middle;display:inline-block"><circle cx="7" cy="15.5" r="3" fill="#1b1b1b"/><circle cx="16.5" cy="15.5" r="3" fill="#1b1b1b"/><circle cx="21.5" cy="15.5" r="3" fill="#1b1b1b"/><path d="M2.5 13 L2.5 7.5 L7 7.5 L8.5 10 L8.5 13 Z" fill="#2E78B6" stroke="#184a73" stroke-width="0.5"/><path d="M9 13 L9 5.5 L26 9 L26 13 Z" fill="#F5B301" stroke="#7a5c00" stroke-width="0.7" stroke-linejoin="round"/></svg>'
+  };
+  function iconeVei(t){ t=t||'🚗'; return ICONES_SVG[t]||t; }
+  function getTipoNome(e){for(var i=0;i<TIPOS_VEI.length;i++)if(TIPOS_VEI[i].e===e)return TIPOS_VEI[i].n;return'Veículo';}
+
+  // Determina o status visual do veículo com as mesmas cores do Controle de Frota
+  function getStatusVeiculoHome(v) {
+    if (!v) return { classe: 'ativo', label: 'ATIVO', cor: '#22C55E' };
+
+    // 1. Manutenção — roxo piscando
+    if (v.manutencao) {
+      return { classe: 'manutencao', label: 'MANUTENÇÃO', cor: '#7C3AED' };
+    }
+
+    // 2. Fora da garagem — preto
+    if (v.foraGaragem) {
+      return { classe: 'fora_garagem', label: 'FORA GARAGEM', cor: '#111827' };
+    }
+
+    // 3. Veículo inativo — vermelho
+    if (v.ativo === false) {
+      return { classe: 'irregular', label: 'INATIVO', cor: '#DC2626' };
+    }
+
+    // 4. Veículo de terceiros — azul
+    if (v.terceiros) {
+      return { classe: 'aprovado', label: 'TERCEIROS', cor: '#3B82F6' };
+    }
+
+    // 5. Sem KM — cinza
+    if (v.semKm) {
+      return { classe: 'fora_horario', label: 'SEM KM', cor: '#6B7280' };
+    }
+
+    // 6. Ativo — verde
+    return { classe: 'ativo', label: 'ATIVO', cor: '#22C55E' };
+  }
+
+  function carregarVeiculosSecretarioHome() {
+    if (userRole !== 'secretarios' || !userSecretaria) return;
+    const grid = document.getElementById('veiculos-secretario-grid');
+    const card = document.getElementById('card-veiculos-secretario-home');
+    if (!grid || !card) return;
+
+    db.ref('veiculos').once('value', snap => {
+      grid.innerHTML = '';
+      if (!snap.exists()) {
+        card.style.display = 'none';
+        return;
+      }
+
+      let algumExibido = false;
+      snap.forEach(c => {
+        const v = c.val();
+        if (!v || (v.secretaria || '') !== userSecretaria) return;
+
+        algumExibido = true;
+        const placaExibida = v.placa ? v.placa.toUpperCase() : '';
+        const modeloExibido = v.modelo || v.descricao || '---';
+        const status = getStatusVeiculoHome(v);
+
+        const btn = document.createElement('button');
+        btn.className = 'vbtn ' + status.classe;
+        btn.title = placaExibida + ' — ' + modeloExibido + ' (' + status.label + ')';
+        btn.style.border = 'none';
+        btn.style.borderRadius = '18px';
+        btn.style.padding = '0';
+        btn.style.cursor = 'pointer';
+        btn.style.display = 'block';
+        btn.style.width = '100%';
+        btn.onclick = function() {
+          // Mostra o card de abastecimento e pré-preenche a placa
+          const cardAbast = document.getElementById('card-novo-abastecimento');
+          if (cardAbast) cardAbast.style.display = 'block';
+          const inpPlaca = document.getElementById('f-placa');
+          if (inpPlaca) {
+            inpPlaca.value = placaExibida;
+            // Dispara os eventos de máscara e validação
+            inpPlaca.dispatchEvent(new Event('input'));
+            inpPlaca.focus();
+          }
+          // Rola a tela até o card de abastecimento
+          cardAbast.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        btn.innerHTML = `
+          <div class="vbtn-inner">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .9;">${status.label}</div>
+            <div style="font-size: 26px; margin-bottom: 2px;">${iconeVei(v.tipo)}</div>
+            <div class="vplaca-wrap">
+              <div class="vplaca-top">
+                <span class="vplaca-pais">🇧🇷 BRASIL</span>
+                <span class="vplaca-br">BR</span>
+              </div>
+              <div class="vplaca">${placaExibida}</div>
+            </div>
+            <div class="vdesc">${modeloExibido}</div>
+            <div class="vsec">${v.secretaria || 'COMPARTILHADO'}</div>
+            <div class="vbtn-cor" style="background:${status.cor}"></div>
+          </div>
+        `;
+        grid.appendChild(btn);
+      });
+
+      card.style.display = algumExibido ? 'block' : 'none';
+    });
+  }
+  window.carregarVeiculosSecretarioHome = carregarVeiculosSecretarioHome;
+
   // Função adaptada de calcularMediaKmL
   async function calcularMediaKmL() {
     const placa = obterPlacaSelecionada();
