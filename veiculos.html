@@ -943,6 +943,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);fon
         <span>🚚 Veículo de Terceiros</span>
       </label>
     </div>
+    <div class="field" style="margin-top:4px">
+      <label for="v-sem-km" style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;background:#F0F9FF;border:1.5px solid #BAE6FD;border-radius:10px;padding:11px 13px">
+        <input type="checkbox" id="v-sem-km" style="width:18px;height:18px;accent-color:#0369A1;cursor:pointer;flex-shrink:0">
+        <span>📏 Sem KM (não exige quilometragem no abastecimento ou liberação)</span>
+      </label>
+    </div>
     <div class="divider"></div>
     <div class="section-title" style="margin-bottom:.5rem">Documentação</div>
     <div class="form-row">
@@ -2672,6 +2678,25 @@ function confirmarSaidaRapida() {
   var km      = parseInt(document.getElementById('sr-km').value)||null;
 
   if(!motNome) { alert('Selecione ou digite o motorista.'); return; }
+
+  // 🔒 BLOQUEIO: veículo em manutenção, irregular ou em viagem não pode ser liberado
+  var v = getV(vid);
+  if (v) {
+    var st = getStatus(v.id);
+    if (st === 'manutencao') {
+      alert('🚫 VEÍCULO EM MANUTENÇÃO\n\n' + fmtPlaca(v.placa) + ' — ' + (v.descricao||'') + '\n\nEste veículo está em manutenção e não pode ser liberado para viagem.');
+      return;
+    }
+    if (st === 'irregular') {
+      alert('🚫 VEÍCULO IRREGULAR\n\n' + fmtPlaca(v.placa) + ' — ' + (v.descricao||'') + '\n\nEste veículo está com retorno em atraso e não pode ser liberado para viagem.');
+      return;
+    }
+    if (st === 'trabalhando') {
+      alert('🚫 VEÍCULO EM VIAGEM\n\n' + fmtPlaca(v.placa) + ' — ' + (v.descricao||'') + '\n\nEste veículo já está em uma viagem em andamento e não pode ser liberado para uma nova saída.');
+      return;
+    }
+  }
+
   // Trava de segurança
   if(bloquearSeIndisponivel(vid, { inicio:saida, fim:retorno },
         'Este veículo não pode iniciar uma nova viagem agora.')) return;
@@ -2902,6 +2927,13 @@ function confirmarSaidaLote(){
     var _disp = veiculoDisponivel(c.vid, { inicio:saidaISO, fim:retorno });
     if(!_disp.disponivel){
       _loteBloqueados.push((v?fmtPlaca(v.placa):c.vid) + ' — ' + _disp.detalhe);
+      return;
+    }
+    // 🔒 BLOQUEIO explícito: manutenção, irregular ou viagem
+    var st = getStatus(c.vid);
+    if (st === 'manutencao' || st === 'irregular' || st === 'trabalhando') {
+      var motivo = st === 'manutencao' ? 'EM MANUTENÇÃO' : (st === 'irregular' ? 'IRREGULAR (retorno atrasado)' : 'EM VIAGEM');
+      _loteBloqueados.push((v?fmtPlaca(v.placa):c.vid) + ' — VEÍCULO ' + motivo);
       return;
     }
     D.movimentacoes.push({
@@ -3368,6 +3400,25 @@ function confirmarSaida() {
   var saida = document.getElementById('s-saida').value;
   var ret   = document.getElementById('s-retorno').value;
   if(!vid||!saida||!ret) { alert('Preencha veículo, saída e retorno.'); return; }
+
+  // 🔒 BLOQUEIO: veículo em manutenção, irregular ou em viagem não pode ser liberado
+  var v = getV(vid);
+  if (v) {
+    var st = getStatus(v.id);
+    if (st === 'manutencao') {
+      alert('🚫 VEÍCULO EM MANUTENÇÃO\n\n' + fmtPlaca(v.placa) + ' — ' + (v.descricao||'') + '\n\nEste veículo está em manutenção e não pode ser liberado para viagem.');
+      return;
+    }
+    if (st === 'irregular') {
+      alert('🚫 VEÍCULO IRREGULAR\n\n' + fmtPlaca(v.placa) + ' — ' + (v.descricao||'') + '\n\nEste veículo está com retorno em atraso e não pode ser liberado para viagem.');
+      return;
+    }
+    if (st === 'trabalhando') {
+      alert('🚫 VEÍCULO EM VIAGEM\n\n' + fmtPlaca(v.placa) + ' — ' + (v.descricao||'') + '\n\nEste veículo já está em uma viagem em andamento e não pode ser liberado para uma nova saída.');
+      return;
+    }
+  }
+
   var justificativaSaida = (_justifSel === 'outro' ? (document.getElementById('justif-texto')?.value || '').trim() : (_justifSel || '')).trim();
   var dest = getDestValue('s');
   if(!dest) { alert('Informe o destino.'); return; }
@@ -3747,6 +3798,7 @@ function abrirVeiculo(id) {
   document.getElementById('v-sem-carona-obs-wrap').style.display = (v&&v.semCarona)?'block':'none';
   // Veículo de Terceiros
   document.getElementById('v-terceiros').checked = !!(v&&v.terceiros);
+  document.getElementById('v-sem-km').checked = !!(v&&v.semKm);
   document.getElementById('v-ipva').value   = v?v.ipva:'';
   document.getElementById('v-licenc').value = v?v.licenc:'';
   document.getElementById('v-seguro').value = v?v.seguro:'';
@@ -3852,6 +3904,7 @@ function confirmarVeiculo() {
     semCarona:document.getElementById('v-sem-carona').checked?1:null,
     semCaronaObs:document.getElementById('v-sem-carona').checked?(document.getElementById('v-sem-carona-obs').value.trim()||null):null,
     terceiros:document.getElementById('v-terceiros').checked?1:null,
+    semKm:document.getElementById('v-sem-km').checked?1:null,
     ipva:document.getElementById('v-ipva').value,
     licenc:document.getElementById('v-licenc').value,
     seguro:document.getElementById('v-seguro').value,

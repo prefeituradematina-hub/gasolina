@@ -2713,6 +2713,10 @@
           🚚 Veículo de Terceiros
         </label>
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:400; margin-top:8px;">
+          <input type="checkbox" id="edit-vei-sem-km" style="width:16px; height:16px; margin:0;">
+          📏 Sem KM (não exige quilometragem no abastecimento)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:400; margin-top:8px;">
           <input type="checkbox" id="edit-vei-ativo" checked style="width:16px; height:16px; margin:0;">
           ✅ Veículo Ativo (desmarque para bloquear abastecimentos deste veículo)
         </label>
@@ -4192,6 +4196,10 @@
             🚚 Veículo de Terceiros
           </label>
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:400; margin-top:8px;">
+            <input type="checkbox" id="vei-sem-km" style="width:16px; height:16px; margin:0;">
+            📏 Sem KM (não exige quilometragem no abastecimento)
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:400; margin-top:8px;">
             <input type="checkbox" id="vei-ativo" checked style="width:16px; height:16px; margin:0;">
             ✅ Veículo Ativo (desmarque para bloquear abastecimentos deste veículo)
           </label>
@@ -4261,6 +4269,7 @@
               <th>COMBUSTÍVEL</th>
               <th>ANO</th>
               <th>TERCEIROS</th>
+              <th>SEM KM</th>
               <th class="no-print">AÇÕES</th>
             </tr>
           </thead>
@@ -7619,12 +7628,19 @@
     // KM é opcional para AVULSOS/DIVERSAS ou GÁS (AVULSOS / GERAL preservado apenas para compatibilidade com registros antigos)
     const isAvulso = dados.secretaria === 'DIVERSAS' || dados.secretaria === 'AVULSOS / GERAL';
     
-    if (!isAvulso && !isGas && dados.km <= 0) {
+    // VEÍCULO "SEM KM": não exige quilometragem (marcado no cadastro do veículo)
+    let veiculoSemKm = false;
+    if (dados.placa) {
+      const vSemKm = (veiculos || []).find(v => normPlaca(v.placa) === normPlaca(dados.placa));
+      if (vSemKm && vSemKm.semKm === true) veiculoSemKm = true;
+    }
+
+    if (!isAvulso && !isGas && !veiculoSemKm && dados.km <= 0) {
       erros.push("❌ KM DEVE SER MAIOR QUE ZERO");
     }
     
-    // Validar KM apenas se foi informado e não for GÁS
-    if (regrasNegocio.validarKm !== false && !isGas && (!isAvulso || (isAvulso && dados.km > 0))) {
+    // Validar KM apenas se foi informado e não for GÁS. Veículo "Sem KM" fica isento.
+    if (regrasNegocio.validarKm !== false && !isGas && !veiculoSemKm && (!isAvulso || (isAvulso && dados.km > 0))) {
       const ultimoAbast = cache
         .filter(x => x.placa === dados.placa && x.status === STATUS.AUTORIZADO && x.km > 0)
         .sort((a, b) => b.timestamp - a.timestamp)[0];
@@ -8312,6 +8328,72 @@
   }
   window.verificarVeiculoEmManutencao = verificarVeiculoEmManutencao;
 
+  // ══════════════════════════════════════════════════════════════════
+  // NOVO: veículo EM VIAGEM no Controle de Frota não pode ser abastecido.
+  // Consulta o nó 'frota/dados' para detectar movimentação em aberto
+  // (sem entrada_real) para a placa informada.
+  async function verificarVeiculoEmViagem(placa) {
+    if (!placa || placa.length < 7) return { bloqueado: false };
+    const placaN = normPlaca(placa);
+    try {
+      const snap = await db.ref('frota/dados').once('value');
+      const frota = snap.val();
+      if (!frota || !frota.veiculos) return { bloqueado: false };
+
+      const entradas = Array.isArray(frota.veiculos)
+        ? frota.veiculos.map((v, idx) => [String(idx), v])
+        : Object.entries(frota.veiculos);
+
+      let veiculo = null;
+      for (const [k, v] of entradas) {
+        if (v && normPlaca(v.placa) === placaN) { veiculo = v; break; }
+      }
+      if (!veiculo) return { bloqueado: false };
+
+      const ids = [veiculo.id, k].filter(Boolean);
+      const movimentacoes = Array.isArray(frota.movimentacoes)
+        ? frota.movimentacoes
+        : Object.values(frota.movimentacoes || {});
+
+      const emViagem = movimentacoes.find(m =>
+        m && ids.indexOf(m.vid) > -1 && !m.entrada_real
+      );
+
+      if (emViagem) {
+        return {
+          bloqueado: true,
+          descricao: veiculo.descricao || veiculo.modelo || '',
+          saida: emViagem.saida || '',
+          retorno: emViagem.retorno || ''
+        };
+      }
+      return { bloqueado: false };
+    } catch (e) {
+      console.warn('[Viagem] Falha ao consultar frota/dados — não bloqueando:', e);
+      return { bloqueado: false };
+    }
+  }
+  window.verificarVeiculoEmViagem = verificarVeiculoEmViagem;
+
+  // Exibe o modal padrão de bloqueio para veículo em viagem
+  async function avisarVeiculoEmViagem(placa, info) {
+    await mostrarModalSeguranca({
+      variante : 'bloqueio',
+      icone    : '🚗',
+      titulo   : 'VEÍCULO EM VIAGEM',
+      subtitulo: 'Abastecimento bloqueado pelo sistema',
+      destaque : placa,
+      msg      : 'Este veículo está em viagem e não pode ser abastecido.',
+      alerta   : '🔒 Veículos em viagem ficam indisponíveis para abastecimento até que a entrada seja registrada no Controle de Frota.',
+      sub      : (info && info.descricao ? 'Veículo: <strong>' + info.descricao + '</strong><br>' : '') +
+                 (info && info.saida ? 'Saída: <strong>' + info.saida + '</strong><br>' : '') +
+                 (info && info.retorno ? 'Retorno previsto: <strong>' + info.retorno + '</strong>' : '') +
+                 'Assim que a entrada for registrada no Controle de Frota, o abastecimento é liberado automaticamente.',
+      textoBotao: '✅ ENTENDIDO — FECHAR'
+    });
+  }
+  window.avisarVeiculoEmViagem = avisarVeiculoEmViagem;
+
   // Exibe o modal padrão de bloqueio para veículo em manutenção
   async function avisarVeiculoEmManutencao(placa, info) {
     await mostrarModalSeguranca({
@@ -8439,7 +8521,13 @@
       };
   
       // 🚗 KM × ÚLTIMO ABASTECIMENTO — REGRA 1 (bloqueio). Antes da validação geral para exibir o popup padrão.
-      if (!(await bloquearSeKmAbaixoDoUltimo(dados.placa, dados.km, dados.tipo, 'NORMAL'))) {
+      // Veículo marcado como "Sem KM" fica isento dessa validação.
+      let veiculoParaKm = { semKm: false };
+      if (dados.placa) {
+        const vp = (veiculos || []).find(v => normPlaca(v.placa) === normPlaca(dados.placa));
+        if (vp) veiculoParaKm = { semKm: !!vp.semKm };
+      }
+      if (!veiculoParaKm.semKm && !(await bloquearSeKmAbaixoDoUltimo(dados.placa, dados.km, dados.tipo, 'NORMAL'))) {
         btnRegistrar.disabled = false;
         btnRegistrar.innerHTML = textoOriginal;
         return;
@@ -8496,6 +8584,16 @@
       if (manutencaoInfo.bloqueado) {
         await avisarVeiculoEmManutencao(dados.placa, manutencaoInfo);
         try { registrarAuditoria('ABAST_BLOQUEADO_MANUTENCAO', { placa: dados.placa }); } catch(e) {}
+        btnRegistrar.disabled = false;
+        btnRegistrar.innerHTML = textoOriginal;
+        return;
+      }
+
+      // 🚗 BLOQUEIO: VEÍCULO EM VIAGEM (vale para todos os perfis)
+      const viagemInfo = await verificarVeiculoEmViagem(dados.placa);
+      if (viagemInfo.bloqueado) {
+        await avisarVeiculoEmViagem(dados.placa, viagemInfo);
+        try { registrarAuditoria('ABAST_BLOQUEADO_VIAGEM', { placa: dados.placa }); } catch(e) {}
         btnRegistrar.disabled = false;
         btnRegistrar.innerHTML = textoOriginal;
         return;
@@ -17033,6 +17131,7 @@
     const combustivel = document.getElementById('vei-combustivel').value;
     const ano = document.getElementById('vei-ano').value;
     const terceiros = document.getElementById('vei-terceiros').checked;
+    const semKm = document.getElementById('vei-sem-km').checked;
     const ativo = document.getElementById('vei-ativo').checked;
     
     if (!placa || placa.length < 7) {
@@ -17061,6 +17160,7 @@
       combustivel: combustivel,
       ano: ano,
       terceiros: terceiros,
+      semKm: semKm,
       ativo: ativo,
       cadastradoEm: Date.now()
     }).then(() => {
@@ -17107,6 +17207,7 @@
       document.getElementById('edit-vei-combustivel').value = v.combustivel || 'GASOLINA';
       document.getElementById('edit-vei-ano').value = v.ano || '';
       document.getElementById('edit-vei-terceiros').checked = !!v.terceiros;
+      document.getElementById('edit-vei-sem-km').checked = !!v.semKm;
       document.getElementById('edit-vei-ativo').checked = v.ativo !== false;
       document.getElementById('edit-vei-placa-antiga').value = v.placa || '';
 
@@ -17135,8 +17236,14 @@
       if (!Array.isArray(arr)) return;
       const idx = arr.findIndex(v => v && normPlaca(v.placa) === placaN);
       if (idx > -1) {
-        db.ref('frota/dados/veiculos/' + idx + '/terceiros').set(terceiros ? 1 : null).catch(err => {
-          console.warn('Não foi possível sincronizar "Veículo de Terceiros" com a Frota:', err);
+        const updates = { terceiros: terceiros ? 1 : null };
+        // Também sincroniza "Sem KM" se o campo existir na frota
+        try {
+          const vFrota = arr[idx];
+          if (vFrota && vFrota.semKm !== undefined) updates.semKm = vFrota.semKm ? 1 : null;
+        } catch (e) {}
+        db.ref('frota/dados/veiculos/' + idx).update(updates).catch(err => {
+          console.warn('Não foi possível sincronizar dados do veículo com a Frota:', err);
         });
       }
     }).catch(err => {
@@ -17160,6 +17267,7 @@
     const combustivel = document.getElementById('edit-vei-combustivel').value;
     const ano = document.getElementById('edit-vei-ano').value;
     const terceiros = document.getElementById('edit-vei-terceiros').checked;
+    const semKm = document.getElementById('edit-vei-sem-km').checked;
     const ativo = document.getElementById('edit-vei-ativo').checked;
     
     if (!id) {
@@ -17198,6 +17306,7 @@
       combustivel: combustivel,
       ano: ano,
       terceiros: terceiros,
+      semKm: semKm,
       ativo: ativo
     };
     
@@ -17562,6 +17671,7 @@
             <td><span class="badge ${v.combustivel === 'GASOLINA' ? 'badge-danger' : v.combustivel === 'DIESEL' ? 'badge-warning' : 'badge-success'}">${v.combustivel || '---'}</span></td>
             <td>${v.ano || '---'}</td>
             <td>${v.terceiros ? '<span class="badge badge-warning">🚚 TERCEIROS</span>' : '---'}</td>
+            <td>${v.semKm ? '<span class="badge badge-info">📏 SEM KM</span>' : '---'}</td>
             <td class="no-print">
               <button class="btn-action" style="background:#8b5cf6;color:white;" onclick="gerarQRCodeModal('${v.placa}')">📱 QR CODE</button>
               ${temPermissao('gerenciar_veiculos') ? `
